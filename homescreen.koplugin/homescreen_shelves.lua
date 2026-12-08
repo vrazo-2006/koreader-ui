@@ -28,28 +28,20 @@ local CARD = {
     cols = 2, col_gap = 14, row_gap = 16,
     pad_x = 14, pad_top = 20, pad_bottom = 16,
     covers = 3, cover_w = 118, cover_h = 176, cover_gap = 12,
-    legend = 15, legend_pad = 6, radius = 12,
+    legend = 16, legend_gap = 6, radius = 12, -- labels sit above the card, as on the settings page
 }
 
 local ShelvesScreen = BaseScreen:extend{
     name = "homescreen_shelves",
 }
 
---- Small text sitting on a card's outline.
+--- A card's label, in gray above it.
 function ShelvesScreen:outlineLabel(str, color, max_width)
-    local pad = self:px(CARD.legend_pad)
-    return FrameContainer:new{
-        bordersize = 0,
-        background = Theme.WHITE,
-        padding = 0,
-        padding_left = pad,
-        padding_right = pad,
-        self:text(str, Theme.SANS, CARD.legend, { color = color, max_width = max_width }),
-    }
+    return self:text(str, Theme.SANS, CARD.legend, { color = color, max_width = max_width })
 end
 
 function ShelvesScreen:legendOffset()
-    return math.floor(self:text("Ag", Theme.SANS, CARD.legend):getSize().h / 2)
+    return self:text("Ag", Theme.SANS, CARD.legend):getSize().h + self:px(CARD.legend_gap)
 end
 
 function ShelvesScreen:cardHeight()
@@ -61,15 +53,14 @@ end
 function ShelvesScreen:card(width, title, right_text, content, callback, hold_callback)
     local border = self.rule_h
     local pad_x = self:px(CARD.pad_x)
-    local legend_pad = self:px(CARD.legend_pad)
     local inner_w = width - 2 * (border + pad_x)
 
     local right
     if right_text then
         right = self:outlineLabel(right_text, Theme.SECONDARY)
     end
-    local legend = title and self:outlineLabel(title, Theme.TEXT,
-        inner_w - (right and right:getSize().w + legend_pad or 0))
+    local legend = title and self:outlineLabel(title, Theme.SECONDARY,
+        width - (right and right:getSize().w + self:px(12) or 0))
     local legend_off = self:legendOffset()
 
     local frame = FrameContainer:new{
@@ -94,11 +85,11 @@ function ShelvesScreen:card(width, title, right_text, content, callback, hold_ca
         frame,
     }
     if legend then
-        legend.overlap_offset = { border + pad_x - legend_pad, 0 }
+        legend.overlap_offset = { 0, 0 }
         table.insert(group, legend)
     end
     if right then
-        right.overlap_offset = { width - border - pad_x + legend_pad - right:getSize().w, 0 }
+        right.overlap_offset = { width - right:getSize().w, 0 }
         table.insert(group, right)
     end
     return Tappable:new{ callback = callback, hold_callback = hold_callback, group }
@@ -133,8 +124,6 @@ function ShelvesScreen:titleRow()
             align = "center",
             Tappable:new{ callback = function() self.controller:search() end, self:icon("search", icon_size) },
             HorizontalSpan:new{ width = self:px(30) },
-            Tappable:new{ callback = function() self.controller:goHome() end, self:icon("home", icon_size) },
-            HorizontalSpan:new{ width = self:px(30) },
             Tappable:new{ callback = function() self.controller:showMenu() end, self:icon("dots", icon_size) },
         })
 end
@@ -152,8 +141,9 @@ function ShelvesScreen:build()
 
     local body = VerticalGroup:new{
         align = "left",
-        self:statusBar(),
-        self:vspan(10),
+        self:vspan(9),
+        self:navBar(_("Home"), function() controller:goHome() end),
+        self:vspan(8),
         self:titleRow(),
         self:vspan(6),
         self:splitRow(30,

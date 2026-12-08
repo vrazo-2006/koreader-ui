@@ -494,14 +494,16 @@ function SettingsMenu:choiceControl(options, selected, on_select, enabled)
             color = on and Theme.WHITE or (enabled and Theme.TEXT or Theme.SECONDARY),
         })
         local pad_v = math.floor((height - 2 * border - text:getSize().h) / 2)
+        -- At least as wide as a short word, so "3 4 5" are capsules like "Tight Normal Loose".
+        local pad_h = math.max(self:px(18), math.floor((self:px(76) - 2 * border - text:getSize().w) / 2))
         local chip = FrameContainer:new{
             bordersize = border,
             color = on and Theme.TEXT or Theme.BORDER,
             background = on and Theme.TEXT or Theme.WHITE,
             radius = math.floor(height / 2),
             padding = 0,
-            padding_left = self:px(18),
-            padding_right = self:px(18),
+            padding_left = pad_h,
+            padding_right = pad_h,
             padding_top = pad_v,
             padding_bottom = height - 2 * border - text:getSize().h - pad_v,
             text,
@@ -519,7 +521,7 @@ function SettingsMenu:topicTiles(topics)
     local th = self:px(70)
     local border = self.rule_h
     local grid = VerticalGroup:new{ align = "left" }
-    table.insert(grid, self:row(self:px(36), self:text(_("All settings"), Theme.SANS, 19, { color = Theme.SECONDARY })))
+    table.insert(grid, self:row(self:px(36), self:text(_("All settings"), Theme.SANS, 16, { color = Theme.SECONDARY })))
     table.insert(grid, VerticalSpan:new{ width = self:px(4) })
     local row
     for i, topic in ipairs(topics) do
@@ -538,7 +540,7 @@ function SettingsMenu:topicTiles(topics)
             LeftContainer:new{ dimen = inner:copy(),
                 HorizontalGroup:new{ HorizontalSpan:new{ width = self:px(ROW_PAD) }, label } },
             RightContainer:new{ dimen = inner:copy(),
-                HorizontalGroup:new{ self:chevron("chevron.right", true), HorizontalSpan:new{ width = self:px(16) } } },
+                HorizontalGroup:new{ self:chevron("chevron_right", true), HorizontalSpan:new{ width = self:px(16) } } },
         }
         table.insert(row, Tappable:new{
             callback = function() self:onMenuSelect(topic) end,
@@ -556,7 +558,7 @@ function SettingsMenu:topicTiles(topics)
 end
 
 function SettingsMenu:chevron(name, enabled)
-    local widget = IconWidget:new{ icon = name, width = self:px(30), height = self:px(30) }
+    local widget = self:icon(name, self:px(26))
     if not enabled then
         widget.dim = true
     end
@@ -585,7 +587,7 @@ function SettingsMenu:rowContent(item, enabled, width, height)
         if checked ~= nil and not value and not item.radio then
             value = checked and _("On") or _("Off")
         end
-        control = self:chevron("chevron.right", enabled)
+        control = self:chevron("chevron_right", enabled)
     elseif item.radio and checked ~= nil then
         control = self:radio(checked, enabled)
     elseif checked ~= nil then
@@ -720,7 +722,7 @@ function SettingsMenu:backLink()
         end,
         HorizontalGroup:new{
             align = "center",
-            IconWidget:new{ icon = "chevron.left", width = self:px(30), height = self:px(30) },
+            self:icon("chevron_left", self:px(26)),
             HorizontalSpan:new{ width = self:px(6) },
             self:text(label, Theme.SANS, 21),
             HorizontalSpan:new{ width = self:px(20) }, -- a bigger target
@@ -739,25 +741,21 @@ function SettingsMenu:header()
     local top_right
     if self.sheet then
         top_right = HorizontalGroup:new{ align = "center" }
-        local function add(kind, icon, label)
+        -- Icons only, like the icons in every other page's title row.
+        local function add(kind, icon)
             if not self:hasShortcut(kind) then return end
             if #top_right > 0 then
-                table.insert(top_right, HorizontalSpan:new{ width = self:px(34) })
+                table.insert(top_right, HorizontalSpan:new{ width = self:px(30) })
             end
             table.insert(top_right, Tappable:new{
                 callback = function() self:runShortcut(kind) end,
-                HorizontalGroup:new{
-                    align = "center",
-                    self:icon(icon, self:px(30)),
-                    HorizontalSpan:new{ width = self:px(10) },
-                    self:text(label, Theme.SANS, 19),
-                },
+                self:icon(icon, self:px(34)),
             })
         end
-        add("home", "home", _("Home"))
-        add("browse", "library", _("Browse files"))
+        add("home", "home")
+        add("browse", "library")
     else
-        top_right = self:statusIcons(true)
+        top_right = self:statusIcons()
     end
 
     local header = VerticalGroup:new{
@@ -890,7 +888,7 @@ end
 function SettingsMenu:pagerGroup()
     local size = self:px(30)
     local function arrow(icon, delta, enabled)
-        local widget = IconWidget:new{ icon = icon, width = size, height = size }
+        local widget = self:icon(icon, size)
         if not enabled then
             widget.dim = true
         end
@@ -901,11 +899,11 @@ function SettingsMenu:pagerGroup()
     end
     return HorizontalGroup:new{
         align = "center",
-        arrow("chevron.left", -1, self.page > 1),
+        arrow("chevron_left", -1, self.page > 1),
         HorizontalSpan:new{ width = self:px(28) },
         self:text(T("%1 / %2", self.page, self.page_num), Theme.SANS, 19, { color = Theme.SECONDARY }),
         HorizontalSpan:new{ width = self:px(28) },
-        arrow("chevron.right", 1, self.page < self.page_num),
+        arrow("chevron_right", 1, self.page < self.page_num),
     }
 end
 
@@ -1005,8 +1003,8 @@ function SettingsMenu:updateItems(target_page, target_item_id)
     }
     if self.sheet then
         table.insert(page, LineWidget:new{
-            dimen = Geom:new{ w = self.screen_size.w, h = math.max(2, self:px(3)) },
-            background = Theme.TEXT,
+            dimen = Geom:new{ w = self.screen_size.w, h = math.max(2, self:px(Theme.FLOAT_BORDER_W)) },
+            background = Theme.FLOAT_BORDER,
         })
     end
     self[1] = page

@@ -61,7 +61,28 @@ local Theme = {
     BORDER = gray(0.45),
     PLACEHOLDER = gray(0.12),
     WHITE = Blitbuffer.COLOR_WHITE,
+    -- Things drawn over a book's page (reading controls, the word popup): the same gray outline
+    -- as everywhere else, a little heavier so it stays clear of the text underneath.
+    FLOAT_BORDER = gray(0.6),
+    FLOAT_BORDER_W = 2.5, -- design units
+    -- Sizes shared by every screen, in design units.
+    RADIUS = 12,          -- boxes, cards, sheets
+    MARGIN = 50,          -- left and right page margin
 }
+
+--- Design-unit helpers for widgets that aren't a BaseScreen (the reading controls, the word
+-- popup): `px(n)` and `fontSize(n)` turn design units into pixels and font sizes the same way
+-- BaseScreen:px() and BaseScreen:fontSize() do.
+local function metrics()
+    local unit = Screen:getWidth() / DESIGN_WIDTH
+    local font_unit = unit / (Screen:scaleBySize(1000) / 1000)
+    local m = { unit = unit, font_unit = font_unit }
+    function m.px(n) return math.max(1, math.floor(n * unit + 0.5)) end
+    function m.fontSize(n) return n * font_unit end
+    m.rule_h = math.max(1, math.floor(unit * 1.5))
+    m.float_border = math.max(2, math.floor(unit * Theme.FLOAT_BORDER_W + 0.5))
+    return m
+end
 
 --- Tile geometries, in design units.
 -- "large" is the mock-up's 4-across shelf; "compact" fits 5 across and is used
@@ -119,6 +140,7 @@ local BaseScreen = InputContainer:extend{
 BaseScreen.Theme = Theme
 BaseScreen.TILE = TILE
 BaseScreen.Tappable = Tappable
+BaseScreen.metrics = metrics
 
 function BaseScreen:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
@@ -146,7 +168,7 @@ function BaseScreen:setupMetrics()
     self.unit = self.dimen.w / DESIGN_WIDTH
     -- Font:getFace() applies Screen:scaleBySize(); undo it so font sizes are design units too.
     self.font_unit = self.unit / (Screen:scaleBySize(1000) / 1000)
-    self.margin = self:px(50)
+    self.margin = self:px(Theme.MARGIN)
     self.content_w = self.dimen.w - 2 * self.margin
     self.rule_h = math.max(1, math.floor(self.unit * 1.5))
     -- Screen height in design units, for layout budgets.
@@ -263,8 +285,8 @@ function BaseScreen:batteryIcon(capacity)
     }
 end
 
---- Wi-Fi and battery, as a row. `quiet` makes the battery text small and gray.
-function BaseScreen:statusIcons(quiet)
+--- Wi-Fi and battery, as a row: the same small gray text on every page.
+function BaseScreen:statusIcons()
     local right = HorizontalGroup:new{ align = "center" }
     local NetworkMgr = require("ui/network/manager")
     local ok, wifi_on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
@@ -274,8 +296,7 @@ function BaseScreen:statusIcons(quiet)
     end
     if Device:hasBattery() then
         local capacity = Device:getPowerDevice():getCapacity()
-        table.insert(right, self:text(T("%1%", capacity), Theme.SANS, quiet and 16 or 17,
-            { color = quiet and Theme.SECONDARY or Theme.TEXT }))
+        table.insert(right, self:text(T("%1%", capacity), Theme.SANS, 16, { color = Theme.SECONDARY }))
         table.insert(right, HorizontalSpan:new{ width = self:px(10) })
         table.insert(right, self:batteryIcon(capacity))
     end
@@ -292,6 +313,25 @@ function BaseScreen:statusBar()
         LeftContainer:new{ dimen = dimen:copy(), self:text("koreader", Theme.SERIF, 27) },
         RightContainer:new{ dimen = dimen:copy(), right },
     }
+end
+
+--- "‹ Home" style link at the top left of a page (the same as the settings pages').
+function BaseScreen:backLink(label, callback)
+    return Tappable:new{
+        callback = callback,
+        HorizontalGroup:new{
+            align = "center",
+            self:icon("chevron_left", self:px(26)),
+            HorizontalSpan:new{ width = self:px(6) },
+            self:text(label, Theme.SANS, 21),
+            HorizontalSpan:new{ width = self:px(20) }, -- a bigger target
+        },
+    }
+end
+
+--- The top row of every page but Home: a back link at the left, Wi-Fi and battery at the right.
+function BaseScreen:navBar(label, callback)
+    return self:splitRow(70, self:backLink(label, callback), self:statusIcons())
 end
 
 --- A row with `left` and `right` widgets at either end of the content column.
@@ -471,7 +511,7 @@ function BaseScreen:pager()
     end
     local arrow_size = self:px(30)
     local function arrow(icon, delta, enabled)
-        local widget = IconWidget:new{ icon = icon, width = arrow_size, height = arrow_size }
+        local widget = self:icon(icon, arrow_size)
         if not enabled then
             widget.dim = true
         end
@@ -482,11 +522,11 @@ function BaseScreen:pager()
     end
     return self:row(height, HorizontalGroup:new{
         align = "center",
-        arrow("chevron.left", -1, self.page > 1),
+        arrow("chevron_left", -1, self.page > 1),
         HorizontalSpan:new{ width = self:px(28) },
         self:text(T("%1 / %2", self.page, self.page_count), Theme.SANS, 17, { color = Theme.SECONDARY }),
         HorizontalSpan:new{ width = self:px(28) },
-        arrow("chevron.right", 1, self.page < self.page_count),
+        arrow("chevron_right", 1, self.page < self.page_count),
     }, self.dimen.w, CenterContainer) -- placed in the full-width footer
 end
 

@@ -6,20 +6,25 @@ in the same style as the rest of this plugin:
   * the dictionary's name small and gray, like the secondary text on the settings page
   * the word itself in the serif used for the home screen and settings titles
   * a light gray rule under the title instead of a black one
+  * the buttons in regular-weight sans, with light gray rules between them
+  * the frame outlined in the same gray as the reading controls
 
-Everything else, including the buttons and what they do, stays KOReader's own. Applies while
+What the buttons do stays KOReader's own. Applies while
 the reading controls are on (homescreen_reader).
 
 @module homescreen_dictionary
 --]]
 
+local BaseScreen = require("homescreen_base")
 local Blitbuffer = require("ffi/blitbuffer")
 local DictQuickLookup = require("ui/widget/dictquicklookup")
 local Font = require("ui/font")
+local LineWidget = require("ui/widget/linewidget")
 local TitleBar = require("ui/widget/titlebar")
 
-local SECONDARY = Blitbuffer.gray(0.6)
-local RULE = Blitbuffer.gray(0.3)
+local Theme = BaseScreen.Theme
+local SECONDARY = Theme.SECONDARY
+local RULE = Theme.RULE
 local TITLE_SIZE = 18
 local WORD_FONT = "NotoSerif-Regular.ttf" -- drawn bold, like KOReader's own word heading
 
@@ -41,6 +46,9 @@ function Dictionary.install(enabled)
             local buttons = {}
             for ___, button in ipairs(row) do
                 if button.id ~= "close" then
+                    -- Labels in the plugin's sans, regular weight, like the settings rows.
+                    button.font_face = Theme.SANS
+                    button.font_bold = false
                     table.insert(buttons, button)
                 end
             end
@@ -77,6 +85,20 @@ function Dictionary.install(enabled)
         if not ok then error(err, 0) end
         if self.dict_title and self.dict_title.title_widget then
             self.dict_title.title_widget.fgcolor = SECONDARY
+        end
+        -- The frame in the floating-element gray, and light gray rules between the buttons.
+        if self.dict_frame then
+            self.dict_frame.color = Theme.FLOAT_BORDER
+        end
+        local function lighten(widget, depth)
+            if type(widget) ~= "table" or depth > 6 then return end
+            if getmetatable(widget) == LineWidget and widget.background ~= Blitbuffer.COLOR_WHITE then
+                widget.background = RULE -- a separator line
+            end
+            for __, child in ipairs(widget) do lighten(child, depth + 1) end
+        end
+        if self.button_table then
+            lighten(self.button_table.container, 0)
         end
     end
 end

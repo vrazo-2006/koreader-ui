@@ -46,12 +46,12 @@ local ROW_GAP = 28
 -- Bookcase metrics, in design units.
 local CASE = {
     cover_h = 222,      -- uses the space of the author line, which bookcase tiles leave out
-    pad_x = 10, pad_top = 16, pad_bottom = 8,
+    pad_x = 10, pad_top = 9, pad_bottom = 8,  -- the label sits above the box, not on its top edge
     tile_gap = 18,      -- between books in a group that doesn't fill the row
     group_gap = 12,     -- between groups sharing a row
-    row_gap = 10,
+    row_gap = 7,
     line_gap = 14,      -- between rows of books inside one group
-    legend = 15, legend_pad = 6, radius = 12,
+    legend = 16, legend_gap = 4, radius = 12, -- section label above each box, as on the settings page
     recent_limit = 10,
 }
 
@@ -61,7 +61,7 @@ local CASE_TILE = setmetatable({ hide_author = true, gap_cover = 8, status_h = 2
 -- The bookcase shows exactly this many rows of books per page; covers are sized to fit.
 local CASE_ROWS = 4
 -- Space (design units) left below the bookcase at the bottom of the screen.
-local BOTTOM_PAD = 12
+local BOTTOM_PAD = 4
 -- Cover width / height of bookcase tiles.
 local CASE_ASPECT = 192 / 286
 
@@ -202,10 +202,11 @@ function LibraryScreen:toolRow(shelves)
     local icons = HorizontalGroup:new{
         align = "center",
         HorizontalSpan:new{ width = self:px(24) },
+        -- Search first, as in every page's title row.
+        Tappable:new{ callback = function() controller:search() end, self:icon("search", icon_size) },
+        HorizontalSpan:new{ width = self:px(30) },
         Tappable:new{ callback = function() controller:toggleDarkMode() end,
             self:icon(dark and "sun" or "moon", icon_size) },
-        HorizontalSpan:new{ width = self:px(30) },
-        Tappable:new{ callback = function() controller:search() end, self:icon("search", icon_size) },
         HorizontalSpan:new{ width = self:px(30) },
         Tappable:new{ callback = function() controller:showShelves() end, self:icon("library", icon_size) },
     }
@@ -394,10 +395,10 @@ function LibraryScreen:caseMetrics()
         tile_gap = self:px(CASE.tile_gap),
         group_gap = self:px(CASE.group_gap),
         row_gap = self:px(CASE.row_gap),
-        legend_pad = self:px(CASE.legend_pad),
+        legend_gap = self:px(CASE.legend_gap),
     }
     m.legend_h = self:text("Ag", Theme.SANS, CASE.legend):getSize().h
-    m.legend_off = math.floor(m.legend_h / 2)
+    m.legend_off = m.legend_h + m.legend_gap
     -- Covers sized so CASE_ROWS single-line groups exactly fill the view.
     local chrome = m.legend_off + 2 * m.border + m.pad_top + m.pad_bottom
     local cover_px = self:px(CASE.cover_h)
@@ -436,16 +437,9 @@ function LibraryScreen:groupHeight(m, count)
     return m.legend_off + 2 * m.border + m.pad_top + lines * m.tile_h + (lines - 1) * m.line_gap + m.pad_bottom
 end
 
---- Small text sitting on the outline.
+--- A box's section label, in gray above its top left corner (like "All settings").
 function LibraryScreen:caseLabel(m, str, color, max_width)
-    return FrameContainer:new{
-        bordersize = 0,
-        background = Theme.WHITE,
-        padding = 0,
-        padding_left = m.legend_pad,
-        padding_right = m.legend_pad,
-        self:text(str, Theme.SANS, CASE.legend, { color = color, max_width = max_width }),
-    }
+    return self:text(str, Theme.SANS, CASE.legend, { color = color, max_width = max_width })
 end
 
 function LibraryScreen:caseGroup(m, group, width)
@@ -502,8 +496,8 @@ function LibraryScreen:caseGroup(m, group, width)
     }
     frame.overlap_offset = { 0, m.legend_off }
     -- The label starts above the first book.
-    local legend = self:caseLabel(m, group.title, Theme.TEXT, inner_w)
-    legend.overlap_offset = { m.border + m.pad_x - m.legend_pad, 0 }
+    local legend = self:caseLabel(m, group.title, Theme.SECONDARY, width)
+    legend.overlap_offset = { 0, 0 }
     return OverlapGroup:new{
         dimen = Geom:new{ w = width, h = height },
         allow_mirroring = false,
@@ -595,16 +589,17 @@ end
 
 --- Up and down arrows for the bookcase pages, stacked, greyed out at either end.
 function LibraryScreen:pageArrows()
-    local size = self:px(32)
+    -- As big as the title-row icons, each in a taller tap area.
+    local size = self:px(38)
     local function arrow(name, delta, enabled)
-        local icon = self:icon(enabled and name or (name .. "_off"), size)
+        local icon = FrameContainer:new{ bordersize = 0, padding = 0, padding_top = self:px(10),
+            padding_bottom = self:px(10), self:icon(enabled and name or (name .. "_off"), size) }
         if not enabled then return icon end
         return Tappable:new{ callback = function() self:changePage(delta) end, icon }
     end
     return VerticalGroup:new{
         align = "center",
         arrow("arrow_up", -1, self.page > 1),
-        VerticalSpan:new{ width = self:px(14) },
         arrow("arrow_down", 1, self.page < self.page_count),
     }
 end

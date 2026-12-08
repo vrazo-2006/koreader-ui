@@ -634,14 +634,15 @@ function HomeScreen:addToMainMenu(menu_items)
     end
     local items = {
         {
-            text = _("Show home screen"),
+            text = _("Go to home screen"),
+            chevron = true,
             callback = function(touchmenu_instance)
                 touchmenu_instance:closeMenu()
                 self:goHome()
             end,
         },
         {
-            text = _("Show home screen on start and when closing a book"),
+            text = _("Show home screen at start and after a book"),
             checked_func = isEnabled,
             callback = function()
                 G_reader_settings:flipNilOrTrue("homescreen_enabled")
@@ -666,6 +667,7 @@ function HomeScreen:addToMainMenu(menu_items)
     end
     table.insert(items, {
         text = Device:isKindle() and _("Exit to Kindle home screen") or _("Exit KOReader"),
+        chevron = true,
         callback = function(touchmenu_instance)
             touchmenu_instance:closeMenu()
             UIManager:broadcastEvent(Event:new("Exit"))
@@ -673,6 +675,7 @@ function HomeScreen:addToMainMenu(menu_items)
     })
     table.insert(items, {
         text = _("Use current folder as library"),
+        chevron = true,
         keep_menu_open = true,
         callback = function()
             local path = self.ui.file_chooser.path

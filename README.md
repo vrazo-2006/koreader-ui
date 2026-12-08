@@ -22,10 +22,12 @@ reading controls that are hard to mis-tap.
 
 **Reading controls**
 - Tap the top of the page: the book's title, "page X of Y", a Home button and a menu button
-- The menu: Contents, Bookmarks & Highlights, Search and Themes, over a row of buttons for
+- The menu: Contents, Bookmarks & highlights, Search book and Themes, over a row of buttons for
   brightness, settings, go to page and bookmark this page
-- Big buttons, drawn light, so they're easy to hit on a slow e-ink touchscreen
-- The popup for a selected word in the same style: one close button, the word in serif
+- Big round buttons with a thin gray outline, so they're easy to hit on a slow e-ink touchscreen
+  and drawn in the same style as the home screen and settings
+- The popup for a selected word in the same style: one close button, the word in serif,
+  regular-weight buttons and light gray rules
 
 **Centered status bar**
 - The status bar text sits midway between the last line of text and the bottom of the screen

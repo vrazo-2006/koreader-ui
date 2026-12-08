@@ -150,6 +150,9 @@ local function brightnessItem()
     }
 end
 
+-- The reading controls' brightness pill draws the same control.
+Quick.brightnessItem = brightnessItem
+
 local function darkModeItem()
     return {
         text = _("Dark mode"),
@@ -198,14 +201,12 @@ function Quick.fileManager(controller)
         table.insert(items, wifi)
     end
     table.insert(items, {
-        text = _("Show home screen at start"),
+        text = _("Show home screen at start and after a book"),
         checked_func = function() return G_reader_settings:nilOrTrue("homescreen_enabled") end,
         callback = function() G_reader_settings:flipNilOrTrue("homescreen_enabled") end,
     })
     if Device:isKindle() then
-        local autostart = Quick.autostartItem()
-        autostart.text = _("Open KOReader when the Kindle starts")
-        table.insert(items, autostart)
+        table.insert(items, Quick.autostartItem())
     end
     for __, item in ipairs({
         {

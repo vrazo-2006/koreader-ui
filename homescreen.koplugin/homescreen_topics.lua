@@ -82,11 +82,18 @@ local RENAME = {
     navi_settings = _("Table of contents settings"),
     search_settings = _("Lookup settings"),
     filebrowser_settings = _("File browser settings"),
+    night_mode = _("Dark mode"), -- the name used on the settings page and the home screen
 }
+
+-- Items that open a dialog rather than switch something: shown with a chevron so they look tappable.
+local OPENS_DIALOG = { frontlight = true }
 
 local function copy(item)
     local c = {}
     for k, v in pairs(item) do c[k] = v end
+    if item.id and OPENS_DIALOG[item.id] then
+        c.chevron = true
+    end
     if item.id and RENAME[item.id] then
         c.text, c.text_func = RENAME[item.id], nil
     elseif type(c.text) == "string" then

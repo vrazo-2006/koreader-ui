@@ -117,8 +117,8 @@ function Tap:onTapIt()
     return true
 end
 
--- A button's background: a white (or, when selected, black) square with the boxes' rounded
--- corners and the floating outline, inside a thin white ring that keeps the page's text off it.
+-- A button's background: a white (or, when selected, black) rounded square, its corners
+-- rounded 28% of the way in, with the floating outline, inside a thin white ring that keeps the page's text off it.
 local Square = Widget:extend{ size = 0, border = 0, clear = 0, filled = false, radius = 0 }
 function Square:getSize() return Geom:new{ w = self.size, h = self.size } end
 function Square:paintTo(bb, x, y)
@@ -209,7 +209,7 @@ function Overlay:bubble(name, callback, selected)
     local look = math.floor(size * BUBBLE_LOOK)
     local glyph = icon(name, math.floor(look * 0.46), selected)
     local back = Square:new{ size = look, border = self.float_border, clear = self.clear, filled = selected,
-        radius = self:px(Theme.RADIUS) }
+        radius = math.floor(look * 0.28) }
     return Tap:new{
         callback = callback,
         OverlapGroup:new{
@@ -220,11 +220,11 @@ function Overlay:bubble(name, callback, selected)
     }
 end
 
--- A white box with the boxes' rounded corners and the floating outline, inside the white ring
+-- A white capsule (fully rounded ends) with the floating outline, inside the white ring
 -- that keeps the page's text away from it. `content` is laid out in its inner size.
 function Overlay:floatBox(w, h, content)
     local b = self.float_border
-    local r = self:px(Theme.RADIUS)
+    local r = math.floor(h / 2) - 1
     local box = FrameContainer:new{
         background = WHITE, color = Theme.FLOAT_BORDER, bordersize = b, padding = 0, margin = 0,
         radius = r - b, -- FrameContainer adds the border to the radius

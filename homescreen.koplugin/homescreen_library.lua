@@ -152,6 +152,7 @@ end
 local LibraryScreen = BaseScreen:extend{
     name = "homescreen_library",
     shelf = nil, -- collection name, or nil for the whole library
+    query = nil, -- search text: shows the matching books instead
 }
 
 --- Switches between the whole library (nil) and a shelf, back to page 1.
@@ -160,8 +161,25 @@ function LibraryScreen:setShelf(shelf)
         return -- nothing to change; rebuilding is slow on e-readers
     end
     self.shelf = shelf
+    self.query = nil
     self.page = 1
     self:refresh()
+end
+
+--- Shows the books whose title or author contains `query` (nil: back to the bookcase).
+function LibraryScreen:setQuery(query)
+    self.query = query
+    self.shelf = nil
+    self.page = 1
+    self:refresh()
+end
+
+local function matches(file, needle)
+    local meta = Books.getMeta(file)
+    for __, field in ipairs({ meta.title, meta.authors, file:match("([^/]+)$") }) do
+        if type(field) == "string" and field:lower():find(needle, 1, true) then return true end
+    end
+    return false
 end
 
 function LibraryScreen:chip(label, selected, callback, hold_callback)
@@ -212,7 +230,7 @@ function LibraryScreen:toolRow(shelves)
     }
     local view_w = self.content_w - icons:getSize().w
 
-    local chips = { self:chip(_("All"), self.shelf == nil, function() self:setShelf(nil) end) }
+    local chips = { self:chip(_("All"), self.shelf == nil and self.query == nil, function() self:setShelf(nil) end) }
     for __, shelf in ipairs(shelves) do
         table.insert(chips, self:chip(shelf.title, self.shelf == shelf.name,
             function() self:setShelf(shelf.name) end,
@@ -612,7 +630,16 @@ function LibraryScreen:build()
     local shelves = Books.getShelves()
 
     local files, link, empty_message
-    if self.shelf then
+    if self.query then
+        local needle = self.query:lower()
+        files = {}
+        for __, file in ipairs(Books.getAllBooks(Books.getLibraryDir())) do
+            if matches(file, needle) then table.insert(files, file) end
+        end
+        link = self:link(T(_("Results for \u{201C}%1\u{201D} \u{00B7} Clear"), self.query), 17,
+            function() self:setQuery(nil) end)
+        empty_message = T(_("No books match \u{201C}%1\u{201D}."), self.query)
+    elseif self.shelf then
         local shelf = self.shelf
         files = Books.getShelfBooks(shelf)
         link = self:link(_("Edit shelf"), 17, function() controller:showShelfOptions(shelf) end)
@@ -630,14 +657,14 @@ function LibraryScreen:build()
         self:vspan(9),
         self:titleRow(),
     }
-    if link then -- a shelf is picked: "Edit shelf"
+    if link then -- a shelf is picked ("Edit shelf"), or a search ("Clear")
         table.insert(body, self:vspan(6))
         table.insert(body, self:splitRow(30, link))
     end
     table.insert(body, self:vspan(link and 18 or 9))
     table.insert(body, self:toolRow(shelves))
 
-    if self.shelf then
+    if self.shelf or self.query then
         local grid_g = self:gridGeometry()
         local tile_h = BaseScreen.tileHeight(grid_g)
         local rows = math.max(1, math.floor((self.design_h - FIXED_H + ROW_GAP) / (tile_h + ROW_GAP)))

@@ -37,6 +37,7 @@ local Quick = require("homescreen_quick")
 local Reader = require("homescreen_reader")
 local ShelvesScreen = require("homescreen_shelves")
 local StatusBar = require("homescreen_statusbar")
+local Style = require("homescreen_style")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
@@ -48,6 +49,9 @@ local _ = require("gettext")
 Reader.install()
 Dictionary.install(Reader.enabled) -- the word-lookup popup follows the reading controls' switch
 StatusBar.install()
+Style.install(function()
+    return Device:isTouchDevice() and G_reader_settings:nilOrTrue("homescreen_enabled")
+end)
 
 local HomeScreen = WidgetContainer:extend{
     name = "homescreen",
@@ -426,9 +430,13 @@ function HomeScreen:browseFiles(file)
     end
 end
 
+--- Asks for a word, then shows the matching books on the home screen (title or author).
 function HomeScreen:search()
-    self:browseFiles()
-    self.ui.filesearcher:onShowFileSearch()
+    self:promptName(_("Search books"), "", _("Search"), function(query)
+        self:closeScreen("shelves")
+        self:showLibrary(nil)
+        if self.library then self.library:setQuery(query) end
+    end)
 end
 
 function HomeScreen:showMenu()

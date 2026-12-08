@@ -25,6 +25,7 @@ reading controls that are hard to mis-tap.
 - The menu: Contents, Bookmarks & Highlights, Search and Themes, over a row of buttons for
   brightness, settings, go to page and bookmark this page
 - Big buttons, drawn light, so they're easy to hit on a slow e-ink touchscreen
+- The popup for a selected word in the same style: one close button, the word in serif
 
 **Centered status bar**
 - The status bar text sits midway between the last line of text and the bottom of the screen

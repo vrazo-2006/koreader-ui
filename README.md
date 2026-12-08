@@ -15,6 +15,7 @@ reading controls that are hard to mis-tap.
 - Recently read, your shelves and the rest of your library as a bookcase of covers,
   3, 4 or 5 books per row
 - Shelves (KOReader collections) as tags along the top; long-press a book to shelve it
+- Search finds books by title or author and shows them in the same layout
 - A settings page with the handful of settings people change often, and every other
   KOReader setting regrouped into topics (Screen & light, Text & layout, Connections…)
 - In a book: text size, font, bold, line spacing, margins (and "same margins in every book"),
@@ -24,11 +25,19 @@ reading controls that are hard to mis-tap.
 - Tap the top of the page: the book's title, "page X of Y", a Home button and a menu button
 - The menu: Contents, Bookmarks & highlights, Search book and Themes, over a row of buttons for
   brightness, settings, go to page and bookmark this page
-- Big square buttons with a thin gray outline, each taking taps across an area larger than it
-  looks, so they're easy to hit on a slow e-ink touchscreen
-  and drawn in the same style as the home screen and settings
+- Big rounded buttons with a thin gray outline, each taking taps across an area larger than it
+  looks, so they're easy to hit on a slow e-ink touchscreen, drawn in the same style as the
+  home screen and settings
 - The popup for a selected word in the same style: one close button, the word in serif,
   regular-weight buttons and light gray rules
+
+**KOReader's own screens, restyled to match**
+- Contents, bookmarks, search, go to page, the book menu, the bottom options panel, the file
+  browser and every other KOReader dialog: gray rounded outlines, light gray rules, serif
+  titles, regular-weight buttons and the same icons as the rest of the plugin
+- Only the look changes: every list, dialog and button still works the way KOReader made it
+
+![KOReader's own screens, restyled](screenshots/overview-koreader-screens.png)
 
 **Centered status bar**
 - The status bar text sits midway between the last line of text and the bottom of the screen

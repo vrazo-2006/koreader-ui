@@ -50,15 +50,28 @@ More in [`screenshots/`](screenshots/).
 
 ## Install
 
-1. Download this repository and copy the `homescreen.koplugin` folder into KOReader's
-   `plugins` folder (Kindle: `koreader/plugins/`, Kobo: `.adds/koreader/plugins/`).
-2. Restart KOReader.
+1. Download `homescreen.koplugin.zip` from the
+   [latest release](https://github.com/vrazo-2006/koreader-ui/releases/latest).
+2. Unzip it into KOReader's `plugins` folder, so you end up with a `homescreen.koplugin`
+   folder there (Kindle: `koreader/plugins/`, Kobo: `.adds/koreader/plugins/`).
+3. Restart KOReader.
+
+To update, replace the `homescreen.koplugin` folder with the one from the new zip and
+restart KOReader. Your settings are kept.
 
 The reading controls and the centered status bar can each be switched off: in a book,
 Settings → All settings → Text & layout; or from the home screen, Settings → All settings →
 Library & files → Home screen. To use KOReader's own menus without uninstalling, turn on
 "Use KOReader's classic menu" there. To remove everything, delete the `homescreen.koplugin`
 folder and restart KOReader.
+
+**Start KOReader when the Kindle turns on (optional, Kindle only):** on the home screen's
+Settings page, turn on "Open KOReader when the Kindle starts". It writes a small script to
+`/mnt/us/emergency.sh` that KMC's boot hook runs once the Kindle has started, and KOReader then
+opens about 20 seconds later. Exiting KOReader still returns to the Kindle's own home screen.
+The option is only available on jailbroken Kindles with KMC installed, and it won't replace an
+`emergency.sh` that something else put there. Turning it off deletes the script; you can also
+delete `emergency.sh` from the Kindle's USB drive yourself.
 
 **Upgrading from the earlier two-patch version:** delete `2-applebooks-ui.lua` and
 `2-statusbar-centered.lua` from KOReader's `patches` folder. Your settings carry over.
@@ -74,6 +87,15 @@ folder and restart KOReader.
   off; only the centered status bar works there.
 - Black-and-white and color screens (e.g. Kindle Colorsoft) get the same look: the interface
   is black, white and gray, and book covers show in color where the screen has it.
+
+## Making a release
+
+1. Set `version` in `homescreen.koplugin/_meta.lua` (e.g. `0.2.0`) and commit.
+2. Tag that commit with the same version and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. GitHub Actions builds `homescreen.koplugin.zip` and publishes it as a release.
+
+To build the zip locally instead, run `scripts/build-release.sh`; it writes
+`dist/homescreen.koplugin.zip`.
 
 ## License
 

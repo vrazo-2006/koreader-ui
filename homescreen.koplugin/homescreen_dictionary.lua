@@ -37,26 +37,30 @@ function Dictionary.install(enabled)
 
     -- No "Close" button: the × at the top right already closes it (long-press either one
     -- closes every open lookup, so nothing is lost).
+    -- buildButtonLayout only exists from KOReader v2026.07 on; on older versions the popup
+    -- keeps KOReader's own "Close" button and the rest of the restyle still applies.
     local orig_layout = DictQuickLookup.buildButtonLayout
-    DictQuickLookup.buildButtonLayout = function(self, ...)
-        local rows = orig_layout(self, ...)
-        if not enabled() then return rows end
-        local kept = {}
-        for __, row in ipairs(rows) do
-            local buttons = {}
-            for ___, button in ipairs(row) do
-                if button.id ~= "close" then
-                    -- Labels in the plugin's sans, regular weight, like the settings rows.
-                    button.font_face = Theme.SANS
-                    button.font_bold = false
-                    table.insert(buttons, button)
+    if orig_layout then
+        DictQuickLookup.buildButtonLayout = function(self, ...)
+            local rows = orig_layout(self, ...)
+            if not enabled() then return rows end
+            local kept = {}
+            for __, row in ipairs(rows) do
+                local buttons = {}
+                for ___, button in ipairs(row) do
+                    if button.id ~= "close" then
+                        -- Labels in the plugin's sans, regular weight, like the settings rows.
+                        button.font_face = Theme.SANS
+                        button.font_bold = false
+                        table.insert(buttons, button)
+                    end
+                end
+                if #buttons > 0 then
+                    table.insert(kept, buttons)
                 end
             end
-            if #buttons > 0 then
-                table.insert(kept, buttons)
-            end
+            return #kept > 0 and kept or rows
         end
-        return #kept > 0 and kept or rows
     end
 
     -- The title bar and the word are built inside init(): swap in our fonts and colors just

@@ -65,8 +65,11 @@ folder and restart KOReader.
 
 ## Requirements
 
-- A touchscreen e-reader running a recent KOReader (tested on v2026.07.1). Kindles must be
-  jailbroken to run KOReader.
+- A touchscreen e-reader running **KOReader v2025.04 or newer** (tested on v2026.07.1).
+  On older versions the plugin stays off and shows a message asking you to update.
+  Kindles must be jailbroken to run KOReader.
+- On KOReader v2025.04 to v2026.03 everything works, except that the word-lookup popup
+  keeps KOReader's own "Close" button.
 - On devices with buttons only, the home screen, settings page and reading controls stay
   off; only the centered status bar works there.
 - Black-and-white and color screens (e.g. Kindle Colorsoft) get the same look: the interface

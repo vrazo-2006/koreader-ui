@@ -21,6 +21,38 @@ This module is the controller the screens call back into (`controller`).
 @module koplugin.HomeScreen
 --]]
 
+-- KOReader v2025.04 is the oldest release this plugin works with: the shelves rely on
+-- named collections (ReadCollection.coll_settings), which arrived in that release.
+-- On anything older the plugin stays off and says so once, instead of failing halfway.
+local MIN_VERSION, MIN_VERSION_NAME = 202504000000, "2025.04"
+do
+    local ok, version = pcall(function()
+        return require("version"):getNormalizedCurrentVersion()
+    end)
+    -- An unknown version (a build without git-rev) is let through.
+    if ok and version and version > 0 and version < MIN_VERSION then
+        local InfoMessage = require("ui/widget/infomessage")
+        local UIManager = require("ui/uimanager")
+        local WidgetContainer = require("ui/widget/container/widgetcontainer")
+        local T = require("ffi/util").template
+        local _ = require("gettext")
+        local warned = false
+        return WidgetContainer:extend{
+            name = "homescreen",
+            is_doc_only = false,
+            init = function()
+                if warned then return end
+                warned = true
+                UIManager:nextTick(function()
+                    UIManager:show(InfoMessage:new{
+                        text = T(_("Home screen needs KOReader %1 or newer, so it is turned off. Update KOReader to use it."), MIN_VERSION_NAME),
+                    })
+                end)
+            end,
+        }
+    end
+end
+
 local Books = require("homescreen_books")
 local Dictionary = require("homescreen_dictionary")
 local ButtonDialog = require("ui/widget/buttondialog")

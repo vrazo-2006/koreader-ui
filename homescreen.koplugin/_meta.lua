@@ -1,5 +1,5 @@
 local _ = require("gettext")
 return {
     fullname = _("Home screen"),
-    description = _([[A home screen with your library and the book you're currently reading. The file browser stays one tap away.]]),
+    description = _([[A home screen with your library and shelves, a simpler settings page, and light reading controls that are easy to hit on e-ink. Touchscreens only.]]),
 }

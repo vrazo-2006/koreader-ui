@@ -16,10 +16,14 @@ local Autostart = require("homescreen_autostart")
 local Books = require("homescreen_books")
 local Device = require("device")
 local Event = require("ui/event")
+local InfoMessage = require("ui/widget/infomessage")
 local NetworkMgr = require("ui/network/manager")
+local Reader = require("homescreen_reader")
+local StatusBar = require("homescreen_statusbar")
 local Topics = require("homescreen_topics")
 local UIManager = require("ui/uimanager")
 local util = require("util")
+local T = require("ffi/util").template
 local _ = require("gettext")
 
 local Quick = {}
@@ -74,6 +78,50 @@ function Quick.setIgnorePublisherMargins(on, tweaks)
         if tweaks.doc_tweaks then tweaks.doc_tweaks[PUBLISHER_MARGINS_TWEAK] = nil end
         tweaks:updateCssText(true)
     end
+end
+
+--- Switches for the two reading changes, shared by the file browser's menu and a book's
+-- settings.
+function Quick.readingSwitches()
+    local items = {}
+    if Device:isTouchDevice() then
+        table.insert(items, {
+            text = _("Reading controls"),
+            help_text = _("Tap the top of the page for the book's title, page number, a Home button and a menu button. Also restyles the popup that appears when you select a word. Turn this off to get KOReader's own versions back."),
+            checked_func = Reader.enabled,
+            callback = function() G_reader_settings:flipNilOrTrue(Reader.SETTING) end,
+        })
+    end
+    table.insert(items, {
+        text = _("Center the status bar"),
+        help_text = _("When the status bar shows text only, place it midway between the last line of text and the bottom of the screen."),
+        checked_func = StatusBar.enabled,
+        callback = function()
+            G_reader_settings:flipNilOrTrue(StatusBar.SETTING)
+            UIManager:setDirty(nil, "ui")
+        end,
+    })
+    return items
+end
+
+function Quick.autostartItem()
+    return {
+        text = _("Start KOReader when the Kindle turns on"),
+        help_text = _("Opens KOReader automatically after the Kindle starts. Exit KOReader to get back to the Kindle home screen. Needs a jailbreak with KMC installed."),
+        enabled_func = Autostart.isAvailable,
+        checked_func = Autostart.isEnabled,
+        callback = function()
+            local ok, err
+            if Autostart.isEnabled() then
+                ok, err = Autostart.disable()
+            else
+                ok, err = Autostart.enable()
+            end
+            if not ok then
+                UIManager:show(InfoMessage:new{ text = T(_("Could not change this setting:\n%1"), err) })
+            end
+        end,
+    }
 end
 
 --- Brightness: − / a bar of steps (tap one to jump there) / +.
@@ -136,29 +184,30 @@ function Quick.fileManager(controller)
     display.separator = true
 
     local library_dir = function()
-        return G_reader_settings:readSetting("homescreen_library_dir")
-            or G_reader_settings:readSetting("home_dir") or "/mnt/us"
+        return Books.getLibraryDir() or Device.home_dir or "/"
     end
 
     local items = {
         text = _("Settings"),
-        brightnessItem(),
-        display,
-        wifi,
-        {
-            text = _("Show home screen at start"),
-            checked_func = function() return G_reader_settings:nilOrTrue("homescreen_enabled") end,
-            callback = function() G_reader_settings:flipNilOrTrue("homescreen_enabled") end,
-        },
-        {
-            text = _("Open KOReader when the Kindle starts"),
-            help_text = _("Opens KOReader automatically after the Kindle starts. Exit KOReader to get back to the Kindle home screen."),
-            enabled_func = Autostart.isAvailable,
-            checked_func = Autostart.isEnabled,
-            callback = function()
-                if Autostart.isEnabled() then Autostart.disable() else Autostart.enable() end
-            end,
-        },
+    }
+    if Device:hasFrontlight() then
+        table.insert(items, brightnessItem())
+    end
+    table.insert(items, display)
+    if Device:hasWifiToggle() then
+        table.insert(items, wifi)
+    end
+    table.insert(items, {
+        text = _("Show home screen at start"),
+        checked_func = function() return G_reader_settings:nilOrTrue("homescreen_enabled") end,
+        callback = function() G_reader_settings:flipNilOrTrue("homescreen_enabled") end,
+    })
+    if Device:isKindle() then
+        local autostart = Quick.autostartItem()
+        autostart.text = _("Open KOReader when the Kindle starts")
+        table.insert(items, autostart)
+    end
+    for __, item in ipairs({
         {
             text_func = function()
                 return _("Library folder") .. ": " .. (select(2, util.splitFilePathName(library_dir())) or "")
@@ -195,7 +244,9 @@ function Quick.fileManager(controller)
                 end, enabled)
             end,
         },
-    }
+    }) do
+        table.insert(items, item)
+    end
     -- Everything else: KOReader's whole menu, as topic tiles under these (homescreen_settings).
     local fm_menu = controller.ui.menu
     items.topic_tiles = function()
@@ -299,7 +350,8 @@ function Quick.reader(menu)
         add(same)
         local tweaks = ui.styletweak
         if tweaks then
-            extra.text = { {
+            extra.text = extra.text or {}
+            table.insert(extra.text, {
                 text = _("Ignore the book's own margins"),
                 help_text = _("Many books add their own side margins on top of yours, so the same setting looks different from book to book. With this on, only your margin setting counts, in every book."),
                 separator = true,
@@ -307,7 +359,7 @@ function Quick.reader(menu)
                 callback = function()
                     Quick.setIgnorePublisherMargins(not Quick.ignorePublisherMargins(), tweaks)
                 end,
-            } }
+            })
         end
         local layout = choiceItem(_("Layout"), {
             { text = _("Pages"), value = 1 },
@@ -319,10 +371,17 @@ function Quick.reader(menu)
         add(layout)
     end
 
-    add(brightnessItem())
+    if Device:hasFrontlight() then
+        add(brightnessItem())
+    end
     local dark = darkModeItem()
     dark.separator = true
     add(dark)
+    -- The reading controls and centered status bar can be switched off in any book.
+    extra.text = extra.text or {}
+    for __, item in ipairs(Quick.readingSwitches()) do
+        table.insert(extra.text, item)
+    end
     add(allSettingsItem(menu, extra))
     return items
 end

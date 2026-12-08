@@ -1,7 +1,7 @@
 --[[--
 Book data for the home screen: library scanning, shelves (backed by
-KOReader collections), metadata and cover extraction (cached in memory),
-reading progress and estimated time left.
+KOReader collections), metadata and cover extraction (cached in memory)
+and reading progress.
 
 Ordering rule used everywhere: most recently read first; books tied on
 usage (typically never opened) are ordered by when they were added,
@@ -318,41 +318,6 @@ function Books.getProgress(file)
     }
 end
 
---- Estimated seconds left, from the statistics plugin's average time per page.
--- Returns nil when there isn't enough reading data yet.
-function Books.getSecondsLeft(progress)
-    if not progress.md5 then return nil end
-    local db_path = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
-    if not isFile(db_path) then return nil end
-
-    local SQ3 = require("lua-ljsqlite3/init")
-    local ok, row = pcall(function()
-        local conn = SQ3.open(db_path)
-        local stmt = conn:prepare([[
-            SELECT total_read_time, total_read_pages, pages
-            FROM   book
-            WHERE  md5 = ?
-            ORDER  BY last_open DESC
-            LIMIT  1;
-        ]])
-        local result = stmt:reset():bind(progress.md5):step()
-        local values = result and { tonumber(result[1]), tonumber(result[2]), tonumber(result[3]) }
-        stmt:close()
-        conn:close()
-        return values
-    end)
-    if not ok or not row then return nil end
-
-    local read_time, read_pages, stat_pages = row[1], row[2], row[3]
-    if not read_time or not read_pages or read_pages == 0 or read_time == 0 then
-        return nil
-    end
-    local total_pages = progress.pages or stat_pages
-    if not total_pages or total_pages == 0 then return nil end
-    local pages_left = total_pages * (1 - progress.percent)
-    return math.max(0, pages_left * read_time / read_pages)
-end
-
 -- Ordering -------------------------------------------------------------------
 
 local function lastReadTimes()
@@ -402,18 +367,6 @@ function Books.getRecentBooks(limit)
         end
     end
     return recent
-end
-
---- The most recently read book that still exists and isn't finished.
-function Books.getCurrentBook()
-    for _, item in ipairs(ReadHistory.hist or {}) do
-        local file = item.file
-        if file and isFile(file) and isBookFile(file) then
-            if Books.getProgress(file).status ~= "complete" then
-                return file
-            end
-        end
-    end
 end
 
 -- [dir] = { { file, added }, ... } from the last scan; see Books.invalidateLibrary().

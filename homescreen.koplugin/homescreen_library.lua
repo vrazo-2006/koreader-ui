@@ -19,7 +19,6 @@ local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
-local IconWidget = require("ui/widget/iconwidget")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local RightContainer = require("ui/widget/container/rightcontainer")
 local OverlapGroup = require("ui/widget/overlapgroup")
@@ -46,7 +45,7 @@ local ROW_GAP = 28
 
 -- Bookcase metrics, in design units.
 local CASE = {
-    cover_h = 286,      -- uses the space of the author line, which bookcase tiles leave out
+    cover_h = 222,      -- uses the space of the author line, which bookcase tiles leave out
     pad_x = 10, pad_top = 16, pad_bottom = 8,
     tile_gap = 18,      -- between books in a group that doesn't fill the row
     group_gap = 12,     -- between groups sharing a row
@@ -617,16 +616,14 @@ function LibraryScreen:build()
     end
     local shelves = Books.getShelves()
 
-    local title, files, link, empty_message
+    local files, link, empty_message
     if self.shelf then
         local shelf = self.shelf
-        title = Books.getShelfTitle(shelf)
         files = Books.getShelfBooks(shelf)
         link = self:link(_("Edit shelf"), 17, function() controller:showShelfOptions(shelf) end)
         empty_message = _("This shelf is empty. Long-press any book to add it.")
     else
         local library_dir = Books.getLibraryDir()
-        title = _("Library")
         files = Books.getAllBooks(library_dir)
         empty_message = library_dir and T(_("No books found in %1"), library_dir)
             or _("No library folder found")

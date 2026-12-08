@@ -456,15 +456,17 @@ function SettingsMenu:levelControl(level, steps, on_set, enabled)
     local bar = HorizontalGroup:new{ align = "center" }
     for i = 1, steps do
         if i > 1 then table.insert(bar, HorizontalSpan:new{ width = gap }) end
+        -- Sized by its content, so it reports its real height and centers next to − and +.
         local seg = FrameContainer:new{
             bordersize = border,
             color = i <= level and ink or Theme.BORDER,
             background = i <= level and ink or Theme.WHITE,
             radius = self:px(3),
             padding = 0,
-            VerticalSpan:new{ width = 0 },
-            width = seg_w,
-            height = seg_h,
+            CenterContainer:new{
+                dimen = Geom:new{ w = seg_w - 2 * border, h = seg_h - 2 * border },
+                VerticalSpan:new{ width = 0 },
+            },
         }
         -- A taller invisible target than the step itself.
         local target = CenterContainer:new{ dimen = Geom:new{ w = seg_w + gap, h = self:px(46) }, seg }

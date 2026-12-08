@@ -1,5 +1,5 @@
 --[[--
-Home screen plugin.
+Home screen plugin: a home screen, a simpler settings page and reading controls.
 
 Shows a full-screen home screen on top of the file manager every time the
 file manager is created (at startup and after closing a book). The file
@@ -10,13 +10,19 @@ manager stays alive underneath. The home screen is a bookcase of shelves
 Shelves are KOReader collections, so they can also be managed from the file
 browser's "Collections" menu.
 
+It also brings two changes to reading, each with its own switch: the reading controls
+(homescreen_reader) and the status bar centered under the text (homescreen_statusbar).
+
+Touchscreens only, except the centered status bar: on devices with buttons alone the
+home screen and the settings page couldn't be used, so they stay off.
+
 This module is the controller the screens call back into (`controller`).
 
 @module koplugin.HomeScreen
 --]]
 
-local Autostart = require("homescreen_autostart")
 local Books = require("homescreen_books")
+local Dictionary = require("homescreen_dictionary")
 local ButtonDialog = require("ui/widget/buttondialog")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local ConfirmBox = require("ui/widget/confirmbox")
@@ -28,13 +34,20 @@ local InputDialog = require("ui/widget/inputdialog")
 local LibraryScreen = require("homescreen_library")
 local SettingsScreen = require("homescreen_settings")
 local Quick = require("homescreen_quick")
+local Reader = require("homescreen_reader")
 local ShelvesScreen = require("homescreen_shelves")
+local StatusBar = require("homescreen_statusbar")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
 local T = require("ffi/util").template
 local util = require("util")
 local _ = require("gettext")
+
+-- Both check their switch every time, so they're installed once, when the plugin loads.
+Reader.install()
+Dictionary.install(Reader.enabled) -- the word-lookup popup follows the reading controls' switch
+StatusBar.install()
 
 local HomeScreen = WidgetContainer:extend{
     name = "homescreen",
@@ -233,7 +246,9 @@ local function patchReaderMenu(icons_dir)
         if not Device:isTouchDevice() or G_reader_settings:isTrue("homescreen_classic_menu") then
             return orig(menu, tab_index, do_not_show)
         end
-        menu.ui.keyselection:stopHighlightIndicator(true)
+        if menu.ui.keyselection then
+            menu.ui.keyselection:stopHighlightIndicator(true)
+        end
         if menu.tab_item_table == nil then
             menu:setUpdateItemTable()
         end
@@ -269,7 +284,7 @@ local function patchReaderMenu(icons_dir)
 end
 
 isEnabled = function()
-    return G_reader_settings:nilOrTrue("homescreen_enabled")
+    return Device:isTouchDevice() and G_reader_settings:nilOrTrue("homescreen_enabled")
 end
 
 function HomeScreen:onDispatcherRegisterActions()
@@ -279,6 +294,13 @@ function HomeScreen:onDispatcherRegisterActions()
 end
 
 function HomeScreen:init()
+    if not Device:isTouchDevice() then
+        -- Buttons only: just the switch for the centered status bar, in the file browser's menu.
+        if not self.ui.document then
+            self.ui.menu:registerToMainMenu(self)
+        end
+        return
+    end
     -- "Home screen" and "Browse files" in KOReader's menu, in books too.
     patchMenus()
     patchReaderMenu(self.path .. "/icons")
@@ -335,7 +357,7 @@ function HomeScreen:openScreen(field, class, attrs)
     local screen = class:new(attrs)
     local orig_onCloseWidget = screen.onCloseWidget
     screen.onCloseWidget = function(widget)
-        orig_onCloseWidget(widget)
+        if orig_onCloseWidget then orig_onCloseWidget(widget) end
         if self[field] == widget then
             self[field] = nil
         end
@@ -602,69 +624,71 @@ end
 -- Main menu -------------------------------------------------------------------
 
 function HomeScreen:addToMainMenu(menu_items)
+    if not Device:isTouchDevice() then
+        menu_items.homescreen = {
+            text = _("Home screen"),
+            sorting_hint = "filebrowser_settings",
+            sub_item_table = Quick.readingSwitches(),
+        }
+        return
+    end
+    local items = {
+        {
+            text = _("Show home screen"),
+            callback = function(touchmenu_instance)
+                touchmenu_instance:closeMenu()
+                self:goHome()
+            end,
+        },
+        {
+            text = _("Show home screen on start and when closing a book"),
+            checked_func = isEnabled,
+            callback = function()
+                G_reader_settings:flipNilOrTrue("homescreen_enabled")
+            end,
+        },
+        {
+            text = _("Use KOReader's classic menu"),
+            help_text = _("Show the original drop-down menu with icon tabs instead of the settings page."),
+            checked_func = function() return G_reader_settings:isTrue("homescreen_classic_menu") end,
+            callback = function()
+                G_reader_settings:flipNilOrFalse("homescreen_classic_menu")
+            end,
+            separator = true,
+        },
+    }
+    for __, item in ipairs(Quick.readingSwitches()) do
+        table.insert(items, item)
+    end
+    items[#items].separator = true
+    if Device:isKindle() then
+        table.insert(items, Quick.autostartItem())
+    end
+    table.insert(items, {
+        text = Device:isKindle() and _("Exit to Kindle home screen") or _("Exit KOReader"),
+        callback = function(touchmenu_instance)
+            touchmenu_instance:closeMenu()
+            UIManager:broadcastEvent(Event:new("Exit"))
+        end,
+    })
+    table.insert(items, {
+        text = _("Use current folder as library"),
+        keep_menu_open = true,
+        callback = function()
+            local path = self.ui.file_chooser.path
+            G_reader_settings:saveSetting("homescreen_library_dir", path)
+            Books.invalidateLibrary()
+            self:refreshScreens()
+            UIManager:show(InfoMessage:new{
+                text = _("Library folder set to:") .. "\n" .. path,
+                timeout = 2,
+            })
+        end,
+    })
     menu_items.homescreen = {
         text = _("Home screen"),
         sorting_hint = "filebrowser_settings",
-        sub_item_table = {
-            {
-                text = _("Show home screen"),
-                callback = function(touchmenu_instance)
-                    touchmenu_instance:closeMenu()
-                    self:goHome()
-                end,
-            },
-            {
-                text = _("Show home screen on start and when closing a book"),
-                checked_func = isEnabled,
-                callback = function()
-                    G_reader_settings:flipNilOrTrue("homescreen_enabled")
-                end,
-            },
-            {
-                text = _("Start KOReader when the Kindle turns on"),
-                help_text = _("Opens KOReader automatically after the Kindle starts. Exit KOReader to get back to the Kindle home screen."),
-                enabled_func = Autostart.isAvailable,
-                checked_func = Autostart.isEnabled,
-                callback = function()
-                    local ok, err
-                    if Autostart.isEnabled() then
-                        ok, err = Autostart.disable()
-                    else
-                        ok, err = Autostart.enable()
-                    end
-                    if not ok then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not change this setting:\n%1"), err) })
-                    end
-                end,
-            },
-            {
-                text = _("Use KOReader's classic menu"),
-                help_text = _("Show the original drop-down menu with icon tabs instead of the settings page."),
-                checked_func = function() return G_reader_settings:isTrue("homescreen_classic_menu") end,
-                callback = function()
-                    G_reader_settings:flipNilOrFalse("homescreen_classic_menu")
-                end,
-            },
-            {
-                text = _("Exit to Kindle home screen"),
-                callback = function(touchmenu_instance)
-                    touchmenu_instance:closeMenu()
-                    UIManager:broadcastEvent(Event:new("Exit"))
-                end,
-            },
-            {
-                text = _("Use current folder as library"),
-                keep_menu_open = true,
-                callback = function()
-                    local path = self.ui.file_chooser.path
-                    G_reader_settings:saveSetting("homescreen_library_dir", path)
-                    UIManager:show(InfoMessage:new{
-                        text = _("Library folder set to:") .. "\n" .. path,
-                        timeout = 2,
-                    })
-                end,
-            },
-        },
+        sub_item_table = items,
     }
 end
 

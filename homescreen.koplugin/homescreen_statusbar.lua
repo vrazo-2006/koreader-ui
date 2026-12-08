@@ -1,25 +1,38 @@
---[[ Status bar centred under the text.
+--[[--
+Status bar centered under the text.
 
 With the status bar showing text only (no progress bar), its text is drawn midway between
 the last line of text on the page and the bottom of the screen, on every page of every
 book. Only its drawing position moves: the book's layout and the space KOReader keeps
 for the status bar are unchanged, so nothing re-renders.
 
-Applies to reflowable books (EPUB, FB2...) in page mode. Turn it off by deleting this file.
-]]
+Applies to reflowable books (EPUB, FB2...) in page mode. Turned on and off with
+"Center the status bar" in the plugin's settings (setting SETTING).
+
+@module homescreen_statusbar
+--]]
 
 local ReaderFooter = require("apps/reader/modules/readerfooter")
 local Screen = require("device").screen
 local logger = require("logger")
 
+local SETTING = "homescreen_centered_statusbar"
 local GAP = 2 -- keep at least this many pixels between the text and the status bar box
 
--- Bottom (screen y) of the last line of text on the current page, or nil.
+local StatusBar = { SETTING = SETTING }
+
+function StatusBar.enabled()
+    return G_reader_settings:nilOrTrue(SETTING)
+end
+
+-- Bottom (screen y) of the last line of text on the screen, or nil.
 local function lastLineBottom(ui)
     local doc = ui.document
-    local page = doc:getCurrentPage()
-    if page >= doc:getPageCount() then return nil end
-    local next_xp = doc:getPageXPointer(page + 1)
+    -- In two-page mode (landscape) the screen shows two pages: measure the right-hand one.
+    local shown = doc.getVisiblePageCount and doc:getVisiblePageCount() or 1
+    local next_page = doc:getCurrentPage() + shown
+    if next_page > doc:getPageCount() then return nil end
+    local next_xp = doc:getPageXPointer(next_page)
     local last = next_xp and doc:getPrevVisibleChar(next_xp)
     local before = last and doc:getPrevVisibleChar(last)
     local boxes = before and doc:getScreenBoxesFromPositions(before, last, true)
@@ -32,6 +45,7 @@ end
 
 -- How far up to draw the status bar on this page (0 when it doesn't apply).
 local function lift(footer)
+    if not StatusBar.enabled() then return 0 end
     local ui = footer.ui
     if not (ui and ui.rolling and ui.document and ui.view) then return 0 end
     if ui.view.view_mode ~= "page" or not footer.settings.disable_progress_bar then return 0 end
@@ -42,7 +56,7 @@ local function lift(footer)
 
     local ok, last = pcall(lastLineBottom, ui)
     if not ok then
-        logger.warn("statusbar-centered:", last)
+        logger.warn("HomeScreen: status bar:", last)
         return 0
     end
     if not last then
@@ -59,11 +73,18 @@ local function lift(footer)
     return up
 end
 
-local orig_paintTo = ReaderFooter.paintTo
-ReaderFooter.paintTo = function(self, bb, x, y)
-    local up = lift(self)
-    if orig_paintTo then
-        return orig_paintTo(self, bb, x, y - up)
+--- Moves where the status bar is drawn. Runs once; the setting is checked on every paint.
+function StatusBar.install()
+    if ReaderFooter._homescreen_statusbar_installed then return end
+    ReaderFooter._homescreen_statusbar_installed = true
+    local orig_paintTo = ReaderFooter.paintTo
+    ReaderFooter.paintTo = function(self, bb, x, y)
+        local up = lift(self)
+        if orig_paintTo then
+            return orig_paintTo(self, bb, x, y - up)
+        end
+        return self[1]:paintTo(bb, x, y - up)
     end
-    return self[1]:paintTo(bb, x, y - up)
 end
+
+return StatusBar

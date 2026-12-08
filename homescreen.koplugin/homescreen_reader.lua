@@ -1,17 +1,20 @@
---[[ Apple Books–style reader controls for KOReader.
+--[[--
+Reading controls: a light, easy-to-hit set of controls over the page.
 
-Tapping (or swiping down on) the top of the page no longer opens the classic menu. Instead it shows:
-  • top:           the book's title; top right: a Home bubble (back to the home screen)
-  • bottom:        "page X of Y"; bottom right: the menu bubble
-The menu bubble opens, like Apple Books, a stack of separate pills (Contents · N%, Bookmarks &
-Highlights, Search Book, Themes) over a row of buttons: brightness, settings, go to page and
-bookmark this page (filled in when the page is bookmarked).
-"Themes" is a bottom sheet with font size, page/scroll, three themes and "Options"
-(KOReader's typography panel). The gear opens the full settings page. Tap anywhere else to dismiss.
+Tapping (or swiping down on) the top of the page shows, instead of KOReader's menu:
+  • top:     the book's title; top right: a Home button (back to the home screen)
+  • bottom:  "page X of Y"; bottom right: the menu button
+The menu button opens a stack of pills (Contents · N%, Bookmarks & Highlights, Search Book,
+Themes) over a row of buttons: brightness, settings, go to page and bookmark this page
+(filled in when the page is bookmarked).
+"Themes" is a sheet with font size, pages/scroll, three themes and "Options" (KOReader's
+typography panel). The gear opens the settings sheet. Tap anywhere else to close.
 
-Turn it off: bottom-right bubble → Settings → All settings → Advanced → "Apple Books–style controls",
-or delete this file.
-]]
+Turned on and off with "Reading controls" in the plugin's settings (setting SETTING).
+Touchscreens only: on other devices KOReader's menu is left as it is.
+
+@module homescreen_reader
+--]]
 
 local Blitbuffer = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -34,25 +37,27 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local Widget = require("ui/widget/widget")
-local logger = require("logger")
 local _ = require("gettext")
 local T = require("ffi/util").template
 local Screen = Device.screen
 
-local SETTING = "applebooks_ui"
+local SETTING = "homescreen_reading_controls"
+local THEME_SETTING = "homescreen_theme" -- per book
 local function enabled() return G_reader_settings:nilOrTrue(SETTING) end
 
-local WHITE, BLACK = Blitbuffer.COLOR_WHITE, Blitbuffer.COLOR_BLACK
-local GRAY = Blitbuffer.COLOR_GRAY_E
+-- Settings saved under the names used by earlier versions.
+local OLD_SETTING, OLD_THEME_SETTING, OLD_SCALE = "applebooks_ui", "applebooks_ui_theme", "applebooks_bubble_scale"
 
--- Themes that mean something on a black-and-white screen. Apple's other themes (Paper, Calm,
--- Focus) are background tints, which e-ink can't show, so they're left out; fonts live under Options.
--- "Quiet" (Apple's dark theme) is night mode. A theme only changes weight and day/night:
--- your font, size, spacing and margins stay as you set them.
+local WHITE, BLACK = Blitbuffer.COLOR_WHITE, Blitbuffer.COLOR_BLACK
+
+-- Themes that look the same on black-and-white and color screens: they only change the text's
+-- weight and day/night, so your font, size, spacing and margins stay as you set them (fonts live
+-- under Options). Tinted backgrounds are left out: they'd look muddy on color e-ink and do nothing
+-- on black-and-white.
 local THEMES = {
-    { id = "original", name = _("Original"), file = "NotoSerif-Regular.ttf", weight = 0 },
-    { id = "quiet",    name = _("Quiet"),    file = "NotoSerif-Regular.ttf", weight = 0, night = true },
-    { id = "bold",     name = _("Bold"),     file = "NotoSerif-Bold.ttf",    weight = 1 },
+    { id = "original", name = _("Light"), file = "NotoSerif-Regular.ttf", weight = 0 },
+    { id = "quiet",    name = _("Dark"),  file = "NotoSerif-Regular.ttf", weight = 0, night = true },
+    { id = "bold",     name = _("Bold"),  file = "NotoSerif-Bold.ttf",    weight = 1 },
 }
 
 local font_paths
@@ -95,10 +100,10 @@ function Circle:paintTo(bb, x, y)
     bb:paintBorder(x, y, s, s, self.border, BLACK, radius)
 end
 
--- Apple Books' reader-menu icon: two bars over a row of three dots.
-local AppleMenuIcon = Widget:extend{ size = 0 }
-function AppleMenuIcon:getSize() return Geom:new{ w = self.size, h = self.size } end
-function AppleMenuIcon:paintTo(bb, x, y)
+-- The menu button's icon: two bars over a row of three dots.
+local MenuIcon = Widget:extend{ size = 0 }
+function MenuIcon:getSize() return Geom:new{ w = self.size, h = self.size } end
+function MenuIcon:paintTo(bb, x, y)
     local s = self.size
     local t = math.max(2, math.floor(s * 0.11))          -- bar thickness
     local w = math.floor(s * 0.80)
@@ -203,22 +208,6 @@ local function menuPill(w, h, label_face, label, right, callback)
     return callback and Tap:new{ callback = callback, ring } or ring
 end
 
--- A status label: a white capsule with the same black ring as the bubbles.
-local function pill(text, face)
-    local h = Screen:scaleBySize(36)
-    local border = Size.border.thick
-    local t = TextWidget:new{ text = text, face = face, fgcolor = BLACK }
-    local pad_v = math.max(0, math.floor((h - t:getSize().h) / 2) - border)
-    return FrameContainer:new{
-        background = WHITE, color = BLACK, bordersize = border,
-        -- FrameContainer adds the border to the radius, so this makes a full capsule
-        radius = math.floor(h / 2) - border - 1,
-        padding_left = math.floor(h * 0.45), padding_right = math.floor(h * 0.45),
-        padding_top = pad_v, padding_bottom = pad_v, margin = 0,
-        t,
-    }
-end
-
 -- A rounded tile of fixed size; inverted when selected.
 local function tile(w, h, content_fn, selected, callback)
     local fg = selected and WHITE or BLACK
@@ -236,10 +225,6 @@ local function tile(w, h, content_fn, selected, callback)
     }
 end
 
--- Drawing hooks, reachable from a live session (require("applebooks_ui")) so design
--- variants can be previewed in memory without editing this file.
-local Hooks = { bubble = bubble, pill = pill, AppleMenuIcon = AppleMenuIcon, SunIcon = SunIcon }
-
 -- ---------------------------------------------------------------- the overlay
 
 local Overlay = InputContainer:extend{
@@ -255,14 +240,28 @@ function Overlay:init()
         TapOutside = { GestureRange:new{ ges = "tap", range = self.dimen } },
         SwipeOutside = { GestureRange:new{ ges = "swipe", range = self.dimen } },
     }
-    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
-    -- bubble diameter: 54 px base × scale (default 1.3 = 30% bigger); setting "applebooks_bubble_scale"
-    self.B = Screen:scaleBySize(math.floor(54 * (G_reader_settings:readSetting("applebooks_bubble_scale") or 1.3)))
-    self.M = Screen:scaleBySize(16)        -- edge margin
-    self.small = Font:getFace("cfont", 18)
+    if Device:hasKeys() then
+        self.key_events = {
+            Close = { { Device.input.group.Back } },
+            -- Page-turn buttons (Oasis, Voyage...) still turn the page: close and pass it on.
+            PageForward = { { Device.input.group.PgFwd } },
+            PageBack = { { Device.input.group.PgBack } },
+        }
+    end
+    self:layout()
     self.label = Font:getFace("cfont", 20)
     self.title = Font:getFace("smalltfont", 26)
     self:build()
+end
+
+function Overlay:layout()
+    self.sw, self.sh = Screen:getWidth(), Screen:getHeight()
+    self.dimen.w, self.dimen.h = self.sw, self.sh -- in place: the gesture ranges point at it
+    -- button size: 54 px base × scale (default 1.3); setting "homescreen_button_scale"
+    local scale = G_reader_settings:readSetting("homescreen_button_scale")
+        or G_reader_settings:readSetting(OLD_SCALE) or 1.3
+    self.B = Screen:scaleBySize(math.floor(54 * scale))
+    self.M = Screen:scaleBySize(16)        -- edge margin
 end
 
 function Overlay:place(widget, x, y)
@@ -275,15 +274,15 @@ function Overlay:build()
     local group = OverlapGroup:new{ dimen = self.dimen:copy(), allow_mirroring = false }
 
     if self.mode ~= "sheet" then
-        -- Apple's frame: the title at the top, "page X of Y" at the bottom.
+        -- The title at the top, "page X of Y" at the bottom.
         self:addTitleAndPage(group)
         -- top right: Home
-        table.insert(group, self:place(Hooks.bubble("home", B, function() self:dismiss(); ui:onHome() end), self.sw - M - B, M))
+        table.insert(group, self:place(bubble("home", B, function() self:dismiss(); ui:onHome() end), self.sw - M - B, M))
     end
 
     if self.mode == "controls" then
         -- bottom right: the menu bubble
-        table.insert(group, self:place(Hooks.bubble(function(sz) return AppleMenuIcon:new{ size = sz } end, B, function()
+        table.insert(group, self:place(bubble(function(sz) return MenuIcon:new{ size = sz } end, B, function()
             self:setMode("menu")
         end), self.sw - M - B, self.sh - M - B))
     elseif self.mode == "menu" or self.mode == "light" then
@@ -346,7 +345,7 @@ function Overlay:closeThen(fn)
     end
 end
 
--- Apple's stack: separate pills, one per destination.
+-- The menu: separate pills, one per destination.
 function Overlay:buildStack()
     local ui = self.ui
     local w = math.floor(self.sw * 0.80)
@@ -378,14 +377,14 @@ function Overlay:buildButtonRow()
     local marked = ui.bookmark and ui.bookmark:isPageBookmarked()
     local row = HorizontalGroup:new{ align = "center" }
     if Device:hasFrontlight() then
-        table.insert(row, Hooks.bubble(function(sz) return SunIcon:new{ size = sz } end, B, function()
+        table.insert(row, bubble(function(sz) return SunIcon:new{ size = sz } end, B, function()
             self:setMode(self.mode == "light" and "menu" or "light")
         end))
     end
-    table.insert(row, Hooks.bubble("appbar.settings", B, self:closeThen(function() ui.menu:onShowMenu() end)))
-    table.insert(row, Hooks.bubble(function(sz) return GotoIcon:new{ size = sz } end, B,
+    table.insert(row, bubble("appbar.settings", B, self:closeThen(function() ui.menu:onShowMenu() end)))
+    table.insert(row, bubble(function(sz) return GotoIcon:new{ size = sz } end, B,
         self:closeThen(function() ui:handleEvent(Event:new("ShowGotoDialog")) end)))
-    table.insert(row, Hooks.bubble("bookmark", B, function()
+    table.insert(row, bubble("bookmark", B, function()
         ui:handleEvent(Event:new("ToggleBookmark"))
         self:setMode(self.mode) -- show the new state
     end, marked))
@@ -441,6 +440,13 @@ function Overlay:buildBrightnessRow(W, row_h)
         powerd:setIntensity(v)
         self:refreshCard()
     end
+    -- − and + move one step of the bar, from the step the light is nearest to now.
+    local steps = 12
+    local per = powerd.fl_max / steps
+    local function step(delta)
+        local now = math.floor(level / per + 0.5)
+        set(math.floor((now + delta) * per + 0.5))
+    end
     local P = Size.padding.large * 2
     local icon = Screen:scaleBySize(26)
     local btn = Screen:scaleBySize(40)
@@ -452,11 +458,12 @@ function Overlay:buildBrightnessRow(W, row_h)
         HorizontalGroup:new{ align = "center",
             SunIcon:new{ size = icon },
             HorizontalSpan:new{ width = gap },
-            tile(btn, btn, sign("−"), false, function() set(level - 1) end),
+            tile(btn, btn, sign("−"), false, function() step(-1) end),
             HorizontalSpan:new{ width = gap },
-            Bar:new{ width = bar_w, height = Screen:scaleBySize(18), level = level, max = powerd.fl_max, on_set = set },
+            Bar:new{ width = bar_w, height = Screen:scaleBySize(18), steps = steps, level = level,
+                max = powerd.fl_max, on_set = set },
             HorizontalSpan:new{ width = gap },
-            tile(btn, btn, sign("+"), false, function() set(level + 1) end),
+            tile(btn, btn, sign("+"), false, function() step(1) end),
         },
     }
 end
@@ -477,7 +484,7 @@ function Overlay:applyTheme(th)
     if (th.night or false) ~= G_reader_settings:isTrue("night_mode") then
         ui:handleEvent(Event:new("ToggleNightMode"))
     end
-    ui.doc_settings:saveSetting(SETTING .. "_theme", th.id)
+    ui.doc_settings:saveSetting(THEME_SETTING, th.id)
 end
 
 function Overlay:buildSheet()
@@ -521,8 +528,8 @@ function Overlay:buildSheet()
         table.insert(vg, VerticalSpan:new{ width = gap * 2 })
     end
 
-    -- themes (all three for books; Original/Quiet = day/night for PDFs and comics)
-    local current = ui.doc_settings:readSetting(SETTING .. "_theme")
+    -- themes (all three for books; Light/Dark only for PDFs and comics)
+    local current = ui.doc_settings:readSetting(THEME_SETTING) or ui.doc_settings:readSetting(OLD_THEME_SETTING)
     local themes = {}
     for _, th in ipairs(THEMES) do
         if ui.rolling or th.id == "original" or th.id == "quiet" then themes[#themes + 1] = th end
@@ -577,58 +584,66 @@ function Overlay:onSwipeOutside()
     return true
 end
 
+function Overlay:onPageForward()
+    self:dismiss()
+    self.ui:handleEvent(Event:new("GotoViewRel", 1))
+    return true
+end
+
+function Overlay:onPageBack()
+    self:dismiss()
+    self.ui:handleEvent(Event:new("GotoViewRel", -1))
+    return true
+end
+
 function Overlay:onClose()
     self:dismiss()
     return true
 end
 
 function Overlay:paintTo(bb, x, y)
-    -- Paint only our bubbles/cards; the page underneath stays visible.
+    -- Rotated while open: lay out again for the new screen size.
+    if Screen:getWidth() ~= self.sw or Screen:getHeight() ~= self.sh then
+        self:layout()
+        self:build()
+    end
+    -- Paint only our buttons and cards; the page underneath stays visible.
     self[1]:paintTo(bb, x, y)
 end
 
 -- ---------------------------------------------------------------- hook into the reader
 
-local orig_tap = ReaderMenu.onTapShowMenu
-local orig_swipe = ReaderMenu.onSwipeShowMenu
+local Reader = { SETTING = SETTING, Overlay = Overlay, enabled = enabled }
 
 local function show(menu)
     UIManager:show(Overlay:new{ ui = menu.ui }, "ui")
     return true
 end
 
-ReaderMenu.onTapShowMenu = function(self, ges)
-    if not enabled() then return orig_tap(self, ges) end
-    if self.activation_menu == "swipe" then return end
-    return show(self)
-end
+--- Takes over the tap and swipe that open KOReader's menu in a book. Runs once; turning the
+-- setting off hands those gestures straight back to KOReader.
+function Reader.install()
+    if ReaderMenu._homescreen_reader_installed or not Device:isTouchDevice() then return end
+    ReaderMenu._homescreen_reader_installed = true
+    -- Carry over the on/off choice from the earlier stand-alone version.
+    if G_reader_settings:readSetting(SETTING) == nil and G_reader_settings:isFalse(OLD_SETTING) then
+        G_reader_settings:saveSetting(SETTING, false)
+    end
 
-ReaderMenu.onSwipeShowMenu = function(self, ges)
-    if not enabled() then return orig_swipe(self, ges) end
-    if self.activation_menu ~= "tap" and ges.direction == "south" then
-        self.ui:handleEvent(Event:new("HandledAsSwipe"))
+    local orig_tap = ReaderMenu.onTapShowMenu
+    local orig_swipe = ReaderMenu.onSwipeShowMenu
+    ReaderMenu.onTapShowMenu = function(self, ges)
+        if not enabled() then return orig_tap(self, ges) end
+        if self.activation_menu == "swipe" then return end
         return show(self)
     end
-end
-
--- A switch in the classic menu (Settings bubble → Tools → More tools).
-local orig_setup = ReaderMenu.setUpdateItemTable
-ReaderMenu.setUpdateItemTable = function(self, ...)
-    if not self._applebooks_registered then
-        self._applebooks_registered = true
-        self:registerToMainMenu({
-            addToMainMenu = function(_self, menu_items)
-                menu_items.applebooks_ui = {
-                    text = _("Apple Books–style controls"),
-                    checked_func = enabled,
-                    callback = function() G_reader_settings:saveSetting(SETTING, not enabled()) end,
-                }
-            end,
-        })
+    ReaderMenu.onSwipeShowMenu = function(self, ges)
+        if not enabled() then return orig_swipe(self, ges) end
+        if self.activation_menu ~= "tap" and ges.direction == "south" then
+            self.ui:handleEvent(Event:new("HandledAsSwipe"))
+            return show(self)
+        end
     end
-    return orig_setup(self, ...)
 end
 
-Hooks.Overlay = Overlay
-package.loaded["applebooks_ui"] = Hooks
-logger.info("applebooks-ui patch loaded")
+return Reader

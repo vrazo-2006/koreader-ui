@@ -1,6 +1,6 @@
 --[[--
 Shared building blocks for the home and library screens: metrics, text,
-covers, book tiles, status bar, bottom navigation and pager.
+covers, book tiles, status bar and pager.
 
 All dimensions are "design units" from a 971 px wide mock-up, scaled to the
 actual screen width so the proportions hold on any device.
@@ -33,40 +33,47 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
-local datetime = require("datetime")
 local T = require("ffi/util").template
 local _ = require("gettext")
 local Screen = Device.screen
 
 local DESIGN_WIDTH = 971
 
+-- Color e-ink (e.g. Kindle Colorsoft) puts a color filter over the panel, which washes out
+-- light grays: there they're drawn a little darker so outlines and rules stay visible.
+-- Everything is black, white or gray, so the look is the same on color and black-and-white
+-- screens; only book covers show in color.
+local function gray(level)
+    if Device:hasColorScreen() and level < 0.5 then
+        level = level + 0.1
+    end
+    return Blitbuffer.gray(level) -- 0 is white, 1 is black
+end
+
 local Theme = {
     SERIF = "NotoSerif-Regular.ttf",
     SANS = "NotoSans-Regular.ttf",
     SANS_BOLD = "NotoSans-Bold.ttf",
-    -- Blitbuffer.gray(level): 0 is white, 1 is black.
     TEXT = Blitbuffer.COLOR_BLACK,
-    SECONDARY = Blitbuffer.gray(0.6),
-    MUTED = Blitbuffer.gray(0.2),
-    TRACK = Blitbuffer.gray(0.3), -- unfilled part of the book-tile progress bar
-    RULE = Blitbuffer.gray(0.2),
-    BORDER = Blitbuffer.gray(0.45),
-    FIELD = Blitbuffer.gray(0.06),
-    PLACEHOLDER = Blitbuffer.gray(0.12),
+    SECONDARY = gray(0.6),
+    TRACK = gray(0.2), -- unfilled part of the book-tile progress bar
+    RULE = gray(0.2),
+    BORDER = gray(0.45),
+    PLACEHOLDER = gray(0.12),
     WHITE = Blitbuffer.COLOR_WHITE,
 }
 
 --- Tile geometries, in design units.
--- "large" is the mock-up's 4-across shelf; "compact" is 4 across too (a little smaller) and is used
+-- "large" is the mock-up's 4-across shelf; "compact" fits 5 across and is used
 -- for multiple shelves on the home screen and for the library grid.
 local TILE = {
     large = {
-        cols = 4, tile_w = 200, cover_h = 290,
+        cols = 4, tile_w = 189, cover_h = 263,
         title = 19, author = 16, status = 15,
         gap_cover = 15, title_h = 26, gap_line = 6, author_h = 24, status_h = 24,
     },
     compact = {
-        cols = 4, tile_w = 192, cover_h = 278,
+        cols = 5, tile_w = 150, cover_h = 214,
         title = 17, author = 15, status = 14,
         gap_cover = 12, title_h = 24, gap_line = 4, author_h = 22, status_h = 22,
     },
@@ -232,10 +239,6 @@ function BaseScreen:pageLayout(body, footer)
 end
 
 -- Status bar -----------------------------------------------------------------
-
-function BaseScreen:clockText()
-    return datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock"))
-end
 
 function BaseScreen:batteryIcon(capacity)
     local border = math.max(1, self:px(2))
@@ -509,128 +512,6 @@ end
 function BaseScreen:onNextPage() return self:changePage(1) end
 function BaseScreen:onPrevPage() return self:changePage(-1) end
 
--- Bottom navigation --------------------------------------------------------------
-
-local function formatDuration(seconds)
-    local hours = math.floor(seconds / 3600)
-    local minutes = math.floor((seconds % 3600) / 60)
-    if hours > 0 then
-        return T(_("%1h %2m"), hours, minutes)
-    elseif minutes > 0 then
-        return T(_("%1m"), minutes)
-    end
-    return _("<1m")
-end
-
-function BaseScreen:navItem(icon_name, label, active, callback)
-    local group = VerticalGroup:new{
-        align = "center",
-        self:icon(icon_name, self:px(34)),
-        self:vspan(6),
-        self:row(self:px(30),
-            self:text(label, active and Theme.SANS_BOLD or Theme.SANS, 21,
-                { color = active and Theme.TEXT or Theme.SECONDARY }),
-            self:px(180), CenterContainer),
-        self:vspan(4),
-    }
-    if active then
-        table.insert(group, LineWidget:new{
-            dimen = Geom:new{ w = self:px(56), h = self:px(4) },
-            background = Theme.TEXT,
-        })
-    end
-    return Tappable:new{ callback = callback, group }
-end
-
---- Full-width bottom bar (design height 280): Home, Continue reading, Shelves.
--- `active` is "home" or "shelves".
-function BaseScreen:bottomNav(active, current_book)
-    local width = self.dimen.w
-    local nav_h = self:px(280)
-    local cover_w, cover_h = self:px(126), self:px(175)
-    local cover_x = math.floor((width - cover_w) / 2)
-    -- Divider crosses the lower part of the current book's cover (cover spans 0-175).
-    local line_y = self:px(150)
-    local gap = self:px(15)
-    local controller = self.controller
-
-    local nav = OverlapGroup:new{
-        dimen = Geom:new{ w = width, h = nav_h },
-        allow_mirroring = false,
-    }
-    local function place(widget, x, y)
-        widget.overlap_offset = { x, y }
-        table.insert(nav, widget)
-    end
-
-    -- Top rule, interrupted around the current book's cover.
-    place(LineWidget:new{
-        dimen = Geom:new{ w = cover_x - gap, h = self.rule_h },
-        background = Theme.RULE,
-    }, 0, line_y)
-    local right_x = cover_x + cover_w + gap
-    place(LineWidget:new{
-        dimen = Geom:new{ w = width - right_x, h = self.rule_h },
-        background = Theme.RULE,
-    }, right_x, line_y)
-
-    local item_cx = self:px(214)
-    local home = self:navItem("home", _("Home"), active == "home", function() controller:goHome() end)
-    -- Center icon + label (34 + 6 + 30) between the divider and the bottom of the screen;
-    -- the active underline hangs below so both tabs line up.
-    local item_block_h = self:px(34) + self:px(6) + self:px(30)
-    local line_bottom = line_y + self.rule_h
-    local item_y = line_bottom + math.floor((nav_h - line_bottom - item_block_h) / 2)
-    place(home, item_cx - math.floor(home:getSize().w / 2), item_y)
-    local shelves = self:navItem("library", _("Shelves"), active == "shelves", function() controller:showShelves() end)
-    place(shelves, width - item_cx - math.floor(shelves:getSize().w / 2), item_y)
-
-    -- Continue reading.
-    local bar_h = self:px(4)
-    local label_w = self:px(320)
-    local cover, bar, subtitle, callback
-    if current_book then
-        local meta = Books.getMeta(current_book)
-        local progress = Books.getProgress(current_book)
-        local done_w = math.floor(cover_w * math.max(0, math.min(1, progress.percent)))
-        cover = self:cover(meta, cover_w, cover_h)
-        bar = HorizontalGroup:new{
-            LineWidget:new{ dimen = Geom:new{ w = done_w, h = bar_h }, background = Theme.TEXT },
-            LineWidget:new{ dimen = Geom:new{ w = cover_w - done_w, h = bar_h }, background = Theme.MUTED },
-        }
-        subtitle = T("%1%", math.floor(progress.percent * 100))
-        local seconds_left = Books.getSecondsLeft(progress)
-        if seconds_left then
-            subtitle = T(_("%1 · %2 left"), subtitle, formatDuration(seconds_left))
-        end
-        callback = function() controller:openBook(current_book) end
-    else
-        cover = self:cover({ title = _("Pick a book") }, cover_w, cover_h)
-        bar = VerticalSpan:new{ width = bar_h }
-        subtitle = _("Nothing in progress")
-        callback = function() controller:showLibrary() end
-    end
-    local center = Tappable:new{
-        callback = callback,
-        hold_callback = current_book and function() controller:showBookMenu(current_book) end,
-        VerticalGroup:new{
-            align = "center",
-            cover,
-            self:vspan(8),
-            bar,
-            self:vspan(12),
-            self:row(self:px(34), self:text(_("Continue reading"), Theme.SANS, 21, { max_width = label_w }),
-                label_w, CenterContainer),
-            self:vspan(2),
-            self:row(self:px(24), self:text(subtitle, Theme.SANS, 16,
-                { color = Theme.SECONDARY, max_width = label_w }), label_w, CenterContainer),
-        },
-    }
-    place(center, math.floor((width - center:getSize().w) / 2), 0)
-
-    return nav
-end
-
 -- Lifecycle ----------------------------------------------------------------------
 
 function BaseScreen:refresh()
@@ -638,28 +519,21 @@ function BaseScreen:refresh()
     UIManager:setDirty(self, "ui")
 end
 
-function BaseScreen:scheduleClock()
-    -- Fire just after the next minute boundary.
-    UIManager:scheduleIn(61 - os.time() % 60, self.clock_tick)
-end
-
 function BaseScreen:onShow()
-    self.clock_tick = self.clock_tick or function()
-        if self.clock_widget then
-            self.clock_widget:setText(self:clockText())
-            UIManager:setDirty(self, "ui")
-        end
-        self:scheduleClock()
-    end
-    self:scheduleClock()
     UIManager:setDirty(self, "full")
     return true
 end
 
-function BaseScreen:onCloseWidget()
-    if self.clock_tick then
-        UIManager:unschedule(self.clock_tick)
+--- The screen was rotated (or resized) since the last build: lay everything out again
+-- for the new size before drawing. Gesture ranges point at self.dimen, so it's updated in place.
+function BaseScreen:paintTo(bb, x, y)
+    local w, h = Screen:getWidth(), Screen:getHeight()
+    if w ~= self.dimen.w or h ~= self.dimen.h then
+        self.dimen.w, self.dimen.h = w, h
+        self:setupMetrics()
+        self:rebuild()
     end
+    InputContainer.paintTo(self, bb, x, y)
 end
 
 function BaseScreen:onResume()

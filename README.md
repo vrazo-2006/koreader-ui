@@ -5,13 +5,13 @@ a home screen with your books, settings regrouped into plain topics, and minimal
 reading controls that are hard to mis-tap.
 
 > **Work in progress.** Built and tested on a Kindle Basic (2024) with KOReader v2026.07.1.
-> Other devices and KOReader versions haven't been tested yet.
+> Other devices and KOReader versions haven't been tested yet; reports welcome.
 
 ![Reading controls](screenshots/overview-reading.png)
 
 ## What's in it
 
-**Home screen** (`homescreen.koplugin`)
+**Home screen**
 - Recently read, your shelves and the rest of your library as a bookcase of covers,
   3, 4 or 5 books per row
 - Shelves (KOReader collections) as tags along the top; long-press a book to shelve it
@@ -20,12 +20,13 @@ reading controls that are hard to mis-tap.
 - In a book: text size, font, bold, line spacing, margins (and "same margins in every book"),
   pages or scroll, brightness and dark mode on one short page
 
-**Reading controls** (`patches/2-applebooks-ui.lua`)
+**Reading controls**
 - Tap the top of the page: the book's title, "page X of Y", a Home button and a menu button
 - The menu: Contents, Bookmarks & Highlights, Search and Themes, over a row of buttons for
   brightness, settings, go to page and bookmark this page
+- Big buttons, drawn light, so they're easy to hit on a slow e-ink touchscreen
 
-**Centered status bar** (`patches/2-statusbar-centered.lua`)
+**Centered status bar**
 - The status bar text sits midway between the last line of text and the bottom of the screen
 
 | Home | Settings | Reading |
@@ -36,19 +37,27 @@ More in [`screenshots/`](screenshots/).
 
 ## Install
 
-1. Copy `homescreen.koplugin` into KOReader's `plugins` folder
-   (Kindle: `koreader/plugins/`, Kobo: `.adds/koreader/plugins/`).
-2. Copy the files in `patches/` into KOReader's `patches` folder
-   (create it if it doesn't exist).
-3. Restart KOReader.
+1. Download this repository and copy the `homescreen.koplugin` folder into KOReader's
+   `plugins` folder (Kindle: `koreader/plugins/`, Kobo: `.adds/koreader/plugins/`).
+2. Restart KOReader.
 
-To remove it, delete the plugin folder and the two patch files, then restart KOReader.
-To go back to KOReader's own menus without uninstalling, use "Use KOReader's classic menu".
+The reading controls and the centered status bar can each be switched off: in a book,
+Settings → All settings → Text & layout; or from the home screen, Settings → All settings →
+Library & files → Home screen. To use KOReader's own menus without uninstalling, turn on
+"Use KOReader's classic menu" there. To remove everything, delete the `homescreen.koplugin`
+folder and restart KOReader.
+
+**Upgrading from the earlier two-patch version:** delete `2-applebooks-ui.lua` and
+`2-statusbar-centered.lua` from KOReader's `patches` folder. Your settings carry over.
 
 ## Requirements
 
-- A touchscreen device. Kindles must be jailbroken to run KOReader.
-- A recent KOReader (tested on v2026.07.1).
+- A touchscreen e-reader running a recent KOReader (tested on v2026.07.1). Kindles must be
+  jailbroken to run KOReader.
+- On devices with buttons only, the home screen, settings page and reading controls stay
+  off; only the centered status bar works there.
+- Black-and-white and color screens (e.g. Kindle Colorsoft) get the same look: the interface
+  is black, white and gray, and book covers show in color where the screen has it.
 
 ## License
 

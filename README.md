@@ -24,7 +24,8 @@ reading controls that are hard to mis-tap.
 - Tap the top of the page: the book's title, "page X of Y", a Home button and a menu button
 - The menu: Contents, Bookmarks & highlights, Search book and Themes, over a row of buttons for
   brightness, settings, go to page and bookmark this page
-- Big round buttons with a thin gray outline, so they're easy to hit on a slow e-ink touchscreen
+- Big square buttons with a thin gray outline, each taking taps across an area larger than it
+  looks, so they're easy to hit on a slow e-ink touchscreen
   and drawn in the same style as the home screen and settings
 - The popup for a selected word in the same style: one close button, the word in serif,
   regular-weight buttons and light gray rules

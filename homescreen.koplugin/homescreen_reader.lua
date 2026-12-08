@@ -64,17 +64,18 @@ local LOOK = {
     clear = 6,          -- white ring around buttons, keeping the page's text off their outline
     label = 28,         -- menu labels
     band_label = 24,    -- the book's title and the page number
-    pill_h = 72,        -- a menu row
+    pill_h = 78,        -- a menu row (the whole row takes the tap)
     pill_gap = 5,
     pill_icon = 30,
     stack_w = 0.80,     -- menu width, as a share of the screen
-    light_h = 84,       -- the brightness pill
+    light_h = 96,       -- the brightness pill
     band_h = 69,        -- the title and page-number bands
     sheet_pad = 24,
     sheet_title = 38,   -- like the in-book settings sheet's title
-    tile_h = 96,        -- a theme preview
+    tile_h = 150,       -- a theme preview (as easy to hit as the earlier version's)
     tile_gap = 14,
-    row_h = 62,         -- a row in the Themes sheet, like a settings-sheet row
+    row_h = 84,         -- a row in the Themes sheet; its controls take taps across its full height
+    control = 60,       -- −/+ buttons and choice chips here, bigger than on the settings page
     row_pad = 24,
 }
 
@@ -116,13 +117,13 @@ function Tap:onTapIt()
     return true
 end
 
--- A round button's background: a white (or, when selected, black) circle with the floating
--- outline, inside a thin white ring that keeps the page's text from running up to it.
-local Circle = Widget:extend{ size = 0, border = 0, clear = 0, filled = false }
-function Circle:getSize() return Geom:new{ w = self.size, h = self.size } end
-function Circle:paintTo(bb, x, y)
+-- A button's background: a white (or, when selected, black) square with the boxes' rounded
+-- corners and the floating outline, inside a thin white ring that keeps the page's text off it.
+local Square = Widget:extend{ size = 0, border = 0, clear = 0, filled = false, radius = 0 }
+function Square:getSize() return Geom:new{ w = self.size, h = self.size } end
+function Square:paintTo(bb, x, y)
     local s, c = self.size, self.clear
-    local r = math.floor(s / 2)
+    local r = self.radius
     if c > 0 then
         bb:paintRoundedRect(x - c, y - c, s + 2 * c, s + 2 * c, WHITE, r + c)
     end
@@ -153,7 +154,7 @@ local settings_controls
 local function borrowSettingsControls()
     if settings_controls then return end
     local SettingsMenu = require("homescreen_settings")
-    for __, name in ipairs({ "choiceControl", "stepperControl", "levelControl", "roundButton", "chevron" }) do
+    for __, name in ipairs({ "choiceControl", "stepperControl", "levelControl", "roundButton", "chevron", "target" }) do
         Overlay[name] = SettingsMenu[name]
     end
     settings_controls = true
@@ -199,15 +200,16 @@ function Overlay:place(widget, x, y)
     return widget
 end
 
--- A round button. `name` is an icon in icons/. The button is drawn smaller than the area that
--- takes the tap, so it looks light on the page but stays easy to hit.
+-- A button. `name` is an icon in icons/. The button is drawn smaller than the area that takes
+-- the tap (self.B square), so it looks light on the page but stays easy to hit.
 -- `selected`: filled black with a white icon, e.g. "this page is bookmarked".
 local BUBBLE_LOOK = 0.82
 function Overlay:bubble(name, callback, selected)
     local size = self.B
     local look = math.floor(size * BUBBLE_LOOK)
     local glyph = icon(name, math.floor(look * 0.46), selected)
-    local back = Circle:new{ size = look, border = self.float_border, clear = self.clear, filled = selected }
+    local back = Square:new{ size = look, border = self.float_border, clear = self.clear, filled = selected,
+        radius = self:px(Theme.RADIUS) }
     return Tap:new{
         callback = callback,
         OverlapGroup:new{
@@ -218,18 +220,18 @@ function Overlay:bubble(name, callback, selected)
     }
 end
 
--- A white capsule with the floating outline, inside the white ring that keeps the page's text
--- away from it. `content` is laid out in the capsule's inner size (w, h minus the outline).
-function Overlay:capsule(w, h, content)
+-- A white box with the boxes' rounded corners and the floating outline, inside the white ring
+-- that keeps the page's text away from it. `content` is laid out in its inner size.
+function Overlay:floatBox(w, h, content)
     local b = self.float_border
-    local capsule = FrameContainer:new{
+    local r = self:px(Theme.RADIUS)
+    local box = FrameContainer:new{
         background = WHITE, color = Theme.FLOAT_BORDER, bordersize = b, padding = 0, margin = 0,
-        -- FrameContainer adds the border to the radius, so this makes a full capsule
-        radius = math.floor(h / 2) - b - 1,
+        radius = r - b, -- FrameContainer adds the border to the radius
         content,
     }
     return FrameContainer:new{ background = WHITE, bordersize = 0, margin = 0, padding = self.clear,
-        radius = math.floor(h / 2) + self.clear - 1, capsule }
+        radius = r + self.clear, box }
 end
 
 -- One of the menu's rows: a label at the left and an icon or a count at the right.
@@ -247,7 +249,7 @@ function Overlay:menuPill(w, h, label, right, callback)
         table.insert(content, RightContainer:new{ dimen = inner:copy(),
             HorizontalGroup:new{ align = "center", right, HorizontalSpan:new{ width = pad } } })
     end
-    local ring = self:capsule(w, h, content)
+    local ring = self:floatBox(w, h, content)
     return callback and Tap:new{ callback = callback, ring } or ring
 end
 
@@ -371,13 +373,17 @@ function Overlay:buildButtonRow()
 end
 
 -- Brightness, shown in place of the stack when the sun is tapped: the settings page's
--- brightness control (homescreen_quick) in a capsule.
+-- brightness control (homescreen_quick) in a floating box.
 function Overlay:buildLightPill()
     local w = math.floor(self.sw * LOOK.stack_w)
     local h = self:px(LOOK.light_h)
     local inner = Geom:new{ w = w - 2 * self.float_border, h = h - 2 * self.float_border }
+    -- The settings control, bigger and stretched to fill the pill (no empty space at the ends).
+    self.control_size, self.target_h = LOOK.control, LOOK.light_h - 8
+    self.level_width = math.floor(inner.w / self.unit) - 2 * LOOK.row_pad
     local control = require("homescreen_quick").brightnessItem().control_func(self, true)
-    return self:capsule(w, h, CenterContainer:new{ dimen = inner, control })
+    self.control_size, self.target_h, self.level_width = nil, nil, nil
+    return self:floatBox(w, h, CenterContainer:new{ dimen = inner, control })
 end
 
 -- The settings controls call menu:updateItems() after a change: redraw just the card
@@ -500,6 +506,7 @@ function Overlay:buildSheet()
 
     -- text size and layout (reflowable books only), then Options: rows like the settings page's
     local rows = {}
+    self.control_size, self.target_h = LOOK.control, LOOK.row_h
     local conf = ui.rolling and ui.document and ui.document.configurable
     if conf then
         local size = conf.font_size or 22
@@ -518,6 +525,7 @@ function Overlay:buildSheet()
     table.insert(rows, self:sheetRow(inner, _("Options"), self:chevron("chevron_right", true), function()
         self:dismiss(); UIManager:nextTick(function() ui:handleEvent(Event:new("ShowConfigMenu")) end)
     end))
+    self.control_size, self.target_h = nil, nil
     table.insert(vg, self:sheetBox(inner, rows))
 
     return FrameContainer:new{

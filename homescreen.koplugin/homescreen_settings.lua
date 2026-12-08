@@ -418,8 +418,19 @@ function SettingsMenu:radio(on, enabled)
 end
 
 --- A small round button with a sign in it ("−", "+").
+-- Screens that borrow these controls (the reading controls) can make them bigger and easier to
+-- hit by setting, in design units: `control_size` (buttons and chips, default 46 and 44),
+-- `target_h` (the invisible tap area's height) and `level_width` (stretch the brightness bar
+-- to this total width).
+
+--- A tap area `h` tall around `widget` (as tall as the widget when h is nil).
+function SettingsMenu:target(widget, h)
+    if not h or h <= widget:getSize().h then return widget end
+    return CenterContainer:new{ dimen = Geom:new{ w = widget:getSize().w, h = h }, widget }
+end
+
 function SettingsMenu:roundButton(sign, callback, enabled)
-    local size = self:px(46)
+    local size = self:px(self.control_size or 46)
     local border = math.max(1, self.rule_h)
     local button = FrameContainer:new{
         bordersize = border,
@@ -432,6 +443,7 @@ function SettingsMenu:roundButton(sign, callback, enabled)
             self:text(sign, Theme.SANS, 26, { color = enabled and Theme.TEXT or Theme.SECONDARY }),
         },
     }
+    button = self:target(button, self.target_h and self:px(self.target_h))
     if not enabled then return button end
     return Tappable:new{ callback = callback, button }
 end
@@ -451,6 +463,15 @@ end
 --- "−  ▮▮▮▮▯▯▯▯  +": a row of steps, the first `level` filled; tap a step to jump to it.
 function SettingsMenu:levelControl(level, steps, on_set, enabled)
     local seg_w, seg_h, gap = self:px(15), self:px(24), self:px(5)
+    local button_w = self:px(self.control_size or 46)
+    local side_gap = self:px(16)
+    if self.level_width then
+        -- Steps widen to fill the space between − and +.
+        local room = self:px(self.level_width) - 2 * (button_w + side_gap)
+        -- each step takes seg_w + gap (its tap area) plus the gap before the next
+        seg_w = math.max(seg_w, math.floor((room - (steps - 1) * gap) / steps) - gap)
+    end
+    local target_h = self:px(self.target_h or self.control_size or 46)
     local border = math.max(1, self.rule_h)
     local ink = enabled and Theme.TEXT or Theme.SECONDARY
     local bar = HorizontalGroup:new{ align = "center" }
@@ -469,15 +490,15 @@ function SettingsMenu:levelControl(level, steps, on_set, enabled)
             },
         }
         -- A taller invisible target than the step itself.
-        local target = CenterContainer:new{ dimen = Geom:new{ w = seg_w + gap, h = self:px(46) }, seg }
+        local target = CenterContainer:new{ dimen = Geom:new{ w = seg_w + gap, h = target_h }, seg }
         table.insert(bar, enabled and Tappable:new{ callback = function() on_set(i) end, target } or target)
     end
     return HorizontalGroup:new{
         align = "center",
         self:roundButton("−", function() on_set(level - 1) end, enabled and level > 0),
-        HorizontalSpan:new{ width = self:px(16) },
+        HorizontalSpan:new{ width = side_gap },
         bar,
-        HorizontalSpan:new{ width = self:px(16) },
+        HorizontalSpan:new{ width = side_gap },
         self:roundButton("+", function() on_set(level + 1) end, enabled and level < steps),
     }
 end
@@ -485,7 +506,7 @@ end
 --- A few options side by side; the selected one is filled black, like the tabs.
 function SettingsMenu:choiceControl(options, selected, on_select, enabled)
     local group = HorizontalGroup:new{ align = "center" }
-    local height = self:px(44)
+    local height = self:px(self.control_size or 44)
     local border = math.max(1, self.rule_h)
     for i, o in ipairs(options) do
         if i > 1 then table.insert(group, HorizontalSpan:new{ width = self:px(8) }) end
@@ -508,6 +529,7 @@ function SettingsMenu:choiceControl(options, selected, on_select, enabled)
             padding_bottom = height - 2 * border - text:getSize().h - pad_v,
             text,
         }
+        chip = self:target(chip, self.target_h and self:px(self.target_h))
         table.insert(group, (enabled and not on) and Tappable:new{ callback = function() on_select(i) end, chip } or chip)
     end
     return group
